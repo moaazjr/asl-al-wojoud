@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   HelpCircle,
+  Mail,
   Users,
   Settings,
   ShieldAlert,
@@ -23,12 +24,13 @@ import { useAuth } from "@/features/auth/use-auth";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { usePublicCommentCounts } from "../use-pending-comments";
+import { useUnreadContactCount } from "../use-unread-contact";
 
 type NavItem = {
   href: string;
   label: string;
   icon: typeof LayoutDashboard;
-  badge?: "pending";
+  badge?: "pending" | "contact";
 };
 
 const NAV: NavItem[] = [
@@ -39,6 +41,7 @@ const NAV: NavItem[] = [
   { href: "/dashboard/resolved", label: "النقاشات المغلقة", icon: CheckCircle2 },
   { href: "/dashboard/recent", label: "أحدث التعليقات", icon: Clock },
   { href: "/dashboard/questions", label: "أسئلة الزوار", icon: HelpCircle },
+  { href: "/dashboard/messages", label: "إيميلات التواصل", icon: Mail, badge: "contact" },
   { href: "/dashboard/users", label: "المستخدمون", icon: Users },
   { href: "/admin/analytics", label: "تحليلات الموقع", icon: BarChart3 },
   { href: "/dashboard/settings", label: "الإعدادات", icon: Settings },
@@ -50,6 +53,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isAdmin = user?.role === "admin";
   const { counts } = usePublicCommentCounts(isAuthenticated && isAdmin);
   const pending = counts?.pending ?? 0;
+  const unreadContact = useUnreadContactCount(isAuthenticated && isAdmin);
 
   if (loading) {
     return (
@@ -120,6 +124,14 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                       aria-label={`${pending} تعليق بانتظار المراجعة`}
                     >
                       {pending > 99 ? "99+" : pending}
+                    </span>
+                  )}
+                  {item.badge === "contact" && unreadContact > 0 && (
+                    <span
+                      className="ms-auto rounded-full bg-amber-500 px-1.5 py-px text-[0.65rem] font-bold leading-4 text-white"
+                      aria-label={`${unreadContact} إيميل تواصل غير مقروء`}
+                    >
+                      {unreadContact > 99 ? "99+" : unreadContact}
                     </span>
                   )}
                 </Link>

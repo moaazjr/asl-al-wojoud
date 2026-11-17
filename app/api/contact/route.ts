@@ -4,6 +4,7 @@ import { json, errorResponse } from "@/lib/api-helpers";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 import { sanitizeText, isLikelyEmail } from "@/lib/sanitize";
 import { sendContactNotification } from "@/lib/email";
+import { contactChapter } from "@/lib/contact-message";
 
 const MAX_NAME = 80;
 const MAX_EMAIL = 160;
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
   if (text.length > MAX_TEXT)
     return errorResponse(`الرسالة طويلة جدًا (الحد ${MAX_TEXT} حرفًا).`);
 
-  const chapter = subject ? `تواصل: ${subject}` : "تواصل";
+  const chapter = contactChapter(subject);
 
   try {
     const row = await prisma.question.create({

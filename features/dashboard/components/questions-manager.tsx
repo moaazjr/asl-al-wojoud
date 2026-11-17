@@ -20,8 +20,30 @@ import {
   listQuestions,
   updateQuestion,
 } from "@/features/questions/api";
+import { contactSubject, isContactMessage } from "@/lib/contact-message";
+import { notifyContactMessagesChanged } from "../use-unread-contact";
 
-export function QuestionsManager() {
+type ManagerKind = "questions" | "contact";
+
+const COPY = {
+  questions: {
+    noun: "السؤال",
+    loadError: "تعذّر تحميل الأسئلة. حاول تحديث الصفحة.",
+    search: "ابحث في الأسئلة أو الأسماء…",
+    emptyUnread: "لا توجد أسئلة غير مقروءة",
+    empty: "لا توجد أسئلة",
+  },
+  contact: {
+    noun: "الرسالة",
+    loadError: "تعذّر تحميل الرسائل. حاول تحديث الصفحة.",
+    search: "ابحث في الرسائل أو الأسماء أو البريد…",
+    emptyUnread: "لا توجد رسائل غير مقروءة",
+    empty: "لا توجد رسائل",
+  },
+} as const;
+
+export function QuestionsManager({ kind = "questions" }: { kind?: ManagerKind }) {
+  const copy = COPY[kind];
   const [questions, setQuestions] = React.useState<Question[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [busyId, setBusyId] = React.useState<string | null>(null);
@@ -38,14 +60,18 @@ export function QuestionsManager() {
     try {
       const next = await listQuestions();
       if (requestId !== requestRef.current) return;
-      setQuestions(next);
+      setQuestions(
+        next.filter(
+          (item) => isContactMessage(item.chapter) === (kind === "contact"),
+        ),
+      );
     } catch {
       if (requestId !== requestRef.current) return;
-      setLoadError("تعذّر تحميل الأسئلة. حاول تحديث الصفحة.");
+      setLoadError(copy.loadError);
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  }, []);
+  }, [kind, copy]);
 
   React.useEffect(() => {
     const run = async () => {
@@ -63,25 +89,31 @@ export function QuestionsManager() {
       setQuestions((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
-      setNotice(updated.isRead ? "تم تمييز السؤال كمقروء." : "تم تمييز السؤال كغير مقروء.");
+      notifyContactMessagesChanged();
+      setNotice(
+        updated.isRead
+          ? `تم تمييز ${copy.noun} كمقروء.`
+          : `تم تمييز ${copy.noun} كغير مقروء.`,
+      );
     } catch {
-      setLoadError("تعذّر تحديث السؤال. حاول مرة أخرى.");
+      setLoadError(`تعذّر تحديث ${copy.noun}. حاول مرة أخرى.`);
     } finally {
       setBusyId(null);
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("هل تريد حذف هذا السؤال نهائيًا؟")) return;
+    if (!confirm(`هل تريد حذف ${copy.noun} نهائيًا؟`)) return;
     setBusyId(id);
     setNotice(null);
     setLoadError(null);
     try {
       await deleteQuestion(id);
       setQuestions((prev) => prev.filter((item) => item.id !== id));
-      setNotice("تم حذف السؤال.");
+      notifyContactMessagesChanged();
+      setNotice(`تم حذف ${copy.noun}.`);
     } catch {
-      setLoadError("تعذّر حذف السؤال. حاول مرة أخرى.");
+      setLoadError(`تعذّر حذف ${copy.noun}. حاول مرة أخرى.`);
     } finally {
       setBusyId(null);
     }
@@ -114,7 +146,7 @@ export function QuestionsManager() {
           <Input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث في الأسئلة أو الأسماء…"
+            placeholder={copy.search}
             className="ps-9"
           />
         </div>
@@ -162,7 +194,7 @@ export function QuestionsManager() {
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-line py-12 text-center">
           <HelpCircle className="h-6 w-6 text-ink-faint" />
           <p className="font-kufi text-sm text-ink-faint">
-            {tab === "unread" ? "لا توجد أسئلة غير مقروءة" : "لا توجد أسئلة"}
+            {tab === "unread" ? copy.emptyUnread : copy.empty}
           </p>
         </div>
       ) : (
@@ -187,10 +219,18 @@ export function QuestionsManager() {
                   <p className="mt-1 font-kufi text-sm font-semibold text-ink">
                     {question.name}
                   </p>
-                  {question.chapter && (
-                    <p className="mt-1 font-kufi text-xs text-ink-faint">
-                      الفصل: {question.chapter}
-                    </p>
+                  {kind === "contact" ? (
+                    contactSubject(question.chapter) && (
+                      <p className="mt-1 font-kufi text-xs text-ink-faint">
+                        الموضوع: {contactSubject(question.chapter)}
+                      </p>
+                    )
+                  ) : (
+                    question.chapter && (
+                      <p className="mt-1 font-kufi text-xs text-ink-faint">
+                        الفصل: {question.chapter}
+                      </p>
+                    )
                   )}
                   <p className="mt-2 whitespace-pre-wrap break-words font-naskh text-sm leading-relaxed text-ink-soft">
                     {question.text}

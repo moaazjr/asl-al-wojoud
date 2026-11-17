@@ -1,4 +1,5 @@
 import "server-only";
+import nodemailer, { type Transporter } from "nodemailer";
 import { siteConfig } from "@/data/site";
 
 export interface PendingCommentEmailData {
@@ -39,16 +40,37 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function gmailUser(): string {
+  return process.env.GMAIL_USER?.trim() ?? "";
+}
+
+function gmailAppPassword(): string {
+  return (process.env.GMAIL_APP_PASSWORD ?? "").replace(/\s+/g, "");
+}
+
 function adminEmailAddress(): string {
   return (
     process.env.ADMIN_EMAIL?.trim() ||
+    gmailUser() ||
     process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() ||
     ""
   );
 }
 
 export function emailNotificationsConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY && adminEmailAddress());
+  return Boolean(gmailUser() && gmailAppPassword() && adminEmailAddress());
+}
+
+let transporter: Transporter | null = null;
+
+function getTransporter(): Transporter {
+  if (!transporter) {
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: gmailUser(), pass: gmailAppPassword() },
+    });
+  }
+  return transporter;
 }
 
 function siteBaseUrl(): string {
@@ -65,6 +87,10 @@ function questionsUrl(): string {
   return `${siteBaseUrl()}/dashboard/questions`;
 }
 
+function messagesUrl(): string {
+  return `${siteBaseUrl()}/dashboard/messages`;
+}
+
 async function sendAdminEmail(
   subject: string,
   html: string,
@@ -72,31 +98,19 @@ async function sendAdminEmail(
 ): Promise<boolean> {
   if (!emailNotificationsConfigured()) {
     console.info(
-      "[email] Notifications disabled. Set RESEND_API_KEY and ADMIN_EMAIL (or NEXT_PUBLIC_CONTACT_EMAIL) to enable.",
+      "[email] Notifications disabled. Set GMAIL_USER and GMAIL_APP_PASSWORD (ADMIN_EMAIL optional) to enable.",
     );
     return false;
   }
 
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY as string}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: process.env.EMAIL_FROM ?? "onboarding@resend.dev",
-        to: [adminEmailAddress()],
-        subject,
-        html,
-        ...(replyTo ? { reply_to: replyTo } : {}),
-      }),
+    await getTransporter().sendMail({
+      from: { name: siteConfig.title, address: gmailUser() },
+      to: adminEmailAddress(),
+      subject,
+      html,
+      ...(replyTo ? { replyTo } : {}),
     });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      console.error("[email] Resend request failed", res.status, detail);
-      return false;
-    }
     return true;
   } catch (err) {
     console.error("[email] Failed to send notification", err);
@@ -112,16 +126,6 @@ async function sendAdminEmail(
 export async function sendPendingCommentNotification(
   data: PendingCommentEmailData,
 ): Promise<boolean> {
-  if (!emailNotificationsConfigured()) {
-    console.info(
-      "[email] Notifications disabled. Set RESEND_API_KEY and ADMIN_EMAIL (or NEXT_PUBLIC_CONTACT_EMAIL) to enable.",
-    );
-    return false;
-  }
-
-  const apiKey = process.env.RESEND_API_KEY as string;
-  const adminEmail = adminEmailAddress();
-  const from = process.env.EMAIL_FROM ?? "onboarding@resend.dev";
   const link = moderationUrl();
 
   const safe = {
@@ -157,30 +161,11 @@ export async function sendPendingCommentNotification(
   </body>
 </html>`;
 
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from,
-        to: [adminEmail],
-        subject: `تعليق جديد بانتظار المراجعة — ${data.sectionTitle}`,
-        html,
-      }),
-    });
-    if (!res.ok) {
-      const detail = await res.text().catch(() => "");
-      console.error("[email] Resend request failed", res.status, detail);
-      return false;
-    }
-    return true;
-  } catch (err) {
-    console.error("[email] Failed to send notification", err);
-    return false;
-  }
+  return sendAdminEmail(
+    `تعليق جديد بانتظار المراجعة — ${data.sectionTitle}`,
+    html,
+    data.email,
+  );
 }
 
 export async function sendContactNotification(
@@ -192,7 +177,7 @@ export async function sendContactNotification(
     subject: data.subject ? escapeHtml(data.subject) : "—",
     text: escapeHtml(data.text),
   };
-  const link = questionsUrl();
+  const link = messagesUrl();
 
   const html = `<!doctype html>
 <html dir="rtl" lang="ar">
