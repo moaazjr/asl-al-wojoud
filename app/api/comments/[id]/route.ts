@@ -4,10 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { json, errorResponse, requireAdmin } from "@/lib/api-helpers";
 import { mapPublicComment } from "@/lib/db";
 import { sanitizeText } from "@/lib/sanitize";
+import { ADMIN_REPLY_MAX } from "@/lib/limits";
 
 type Params = { params: Promise<{ id: string }> };
-
-const MAX_REPLY = 2000;
 
 const STATUS_BY_ACTION = {
   approve: "APPROVED",
@@ -46,8 +45,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   } else if (action === "reply") {
     const reply = sanitizeText(String(body?.reply ?? ""));
     if (!reply) return errorResponse("يرجى كتابة الردّ.");
-    if (reply.length > MAX_REPLY)
-      return errorResponse(`الردّ طويل جدًا (الحد ${MAX_REPLY} حرف).`);
+    if (reply.length > ADMIN_REPLY_MAX)
+      return errorResponse(
+        `الردّ طويل جدًا: ${reply.length.toLocaleString("en-US")} حرف، والحد ${ADMIN_REPLY_MAX.toLocaleString("en-US")} حرف.`,
+      );
     data = {
       adminReply: reply,
       adminReplyAt: new Date(),

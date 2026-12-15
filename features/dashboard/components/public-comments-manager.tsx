@@ -39,9 +39,9 @@ import {
   type ModerationAction,
 } from "@/features/comments/api";
 import { notifyPublicCommentsChanged } from "../use-pending-comments";
+import { ADMIN_REPLY_MAX } from "@/lib/limits";
 
 const PAGE_SIZE = 20;
-const MAX_REPLY = 2000;
 
 const EMPTY_COUNTS: PublicCommentCounts = {
   pending: 0,
@@ -356,6 +356,16 @@ function CommentRow({
 }) {
   const [replying, setReplying] = React.useState(false);
   const [draft, setDraft] = React.useState(c.adminReply ?? "");
+  const replyRef = React.useRef<HTMLTextAreaElement>(null);
+  const replyLength = draft.trim().length;
+  const overLimit = replyLength > ADMIN_REPLY_MAX;
+
+  React.useLayoutEffect(() => {
+    const el = replyRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [draft, replying]);
 
   function openReply() {
     setDraft(c.adminReply ?? "");
@@ -364,7 +374,7 @@ function CommentRow({
 
   async function submitReply() {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || text.length > ADMIN_REPLY_MAX) return;
     const ok = await onReply(c.id, text);
     if (ok) setReplying(false);
   }
@@ -445,21 +455,51 @@ function CommentRow({
       {replying && (
         <div className="space-y-2">
           <Textarea
+            ref={replyRef}
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            maxLength={MAX_REPLY}
             rows={3}
             autoFocus
             placeholder="اكتب ردّ المشرف…"
             aria-label="ردّ المشرف"
+            aria-invalid={overLimit || undefined}
+            aria-describedby={`reply-count-${c.id}`}
+            className={cn(
+              "max-h-[70vh] overflow-y-auto",
+              overLimit && "border-rose-400 focus:border-rose-500 focus:ring-rose-400/30",
+            )}
           />
+          <div
+            id={`reply-count-${c.id}`}
+            className="flex flex-wrap items-center justify-between gap-2 font-kufi text-[0.7rem]"
+          >
+            <span
+              dir="ltr"
+              aria-live="polite"
+              className={cn(
+                "ms-auto tabular-nums",
+                overLimit ? "font-semibold text-rose-600 dark:text-rose-400" : "text-ink-faint",
+              )}
+            >
+              {replyLength.toLocaleString("en-US")} / {ADMIN_REPLY_MAX.toLocaleString("en-US")}
+            </span>
+          </div>
+          {overLimit && (
+            <p
+              role="alert"
+              className="rounded-lg border border-rose-300/50 bg-rose-500/5 px-3 py-2 font-kufi text-xs text-rose-600 dark:border-rose-400/30 dark:bg-rose-400/5 dark:text-rose-400"
+            >
+              الردّ أطول من الحد المسموح ({ADMIN_REPLY_MAX.toLocaleString("en-US")} حرف) بـ{" "}
+              {(replyLength - ADMIN_REPLY_MAX).toLocaleString("en-US")} حرف. اختصره قبل الحفظ؛ لن يُحذف أي جزء من النص تلقائيًا.
+            </p>
+          )}
           {c.status !== "approved" && (
             <p className="font-kufi text-[0.7rem] text-ink-faint">
               سيظهر الردّ للزوّار فقط بعد الموافقة على التعليق.
             </p>
           )}
           <div className="flex gap-2">
-            <Button size="sm" variant="default" onClick={() => void submitReply()} disabled={busy || !draft.trim()}>
+            <Button size="sm" variant="default" onClick={() => void submitReply()} disabled={busy || !draft.trim() || overLimit}>
               {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CornerDownLeft className="h-3.5 w-3.5" />}
               حفظ الردّ
             </Button>
