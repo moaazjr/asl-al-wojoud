@@ -10,32 +10,131 @@ Key Next.js 16 changes already verified for this project:
 - `tw-animate-css` replaces `tailwindcss-animate` for Radix/shadcn data-state animations.
 <!-- END:nextjs-agent-rules -->
 
-# Project: أصل الوجود (Asl Al-Wujud) — Arabic RTL docs site
+# Project: أصل الوجود (Asl Al-Wujud)
+
+An Arabic, right-to-left reading site for the book «أصل الوجود» by منذر الصبّاغ: 7 books (أبواب) plus front matter, 715 sections (مباحث), about 334,000 words. Production: https://asl-al-wojoud.io, deployed by Coolify from the `main` branch of https://github.com/moaazjr/asl-al-wojoud.
+
+Most work in this repository is **scientific revision of the book text**, requested by the author. Treat the author's text as authoritative: apply it exactly, change nothing else, and never publish.
 
 ## Commands
-- `npm run dev` — dev server
-- `npm run build` — production build (Turbopack)
-- `npm run start` — serve production build
-- `npm run lint` — ESLint (React 19 hook rules are strict; avoid `setState` inside `useEffect`)
-- `npm run typecheck` — `tsc --noEmit`
-- `npm run parse` — regenerate book content from `source/*.docx` into `data/generated/`
-- `npm run db:migrate` — create + apply a Prisma migration (`prisma migrate dev`)
-- `npm run db:seed` — seed the admin user (`prisma db seed`)
-- `npm run db:push` — push schema to DB without migration history (`prisma db push`)
-- First-time DB setup: `docker compose up -d` → `npm run db:migrate` → `npm run db:seed`
+
+| Purpose | Command |
+| --- | --- |
+| Install | `npm ci` then `npx prisma generate` (Node version in `.nvmrc`, npm from package-lock) |
+| Cloud setup (Codex) | `bash scripts/codex-setup.sh` |
+| Read a section | `npm run content:show -- 5.9.2` (add `--children` for a whole chapter, `--json` for raw) |
+| Search the book | `npm run content:search -- "حضر أحدكم الموت"` (`--exact`, `--book 5`, `--limit 20`) |
+| Edit the book | `npm run content:edit -- edits/<name>.json` (`--dry-run` first) |
+| Regenerate content + search index | `npm run parse` |
+| Validate content | `npm run content:validate` (compares with `origin/main`; `--base <ref>`, `--content-only`, `--allow-structure`, `--no-base`) |
+| All checks | `npm run check` (content:validate + typecheck + lint) |
+| Build | `npm run build` |
+| Dev server | `npm run dev` |
+| Lint / types | `npm run lint` / `npm run typecheck` |
+| Database (only with a local DB) | `docker compose up -d` → `npm run db:migrate` → `npm run db:seed` |
+
+There is no unit-test suite. "Tests" for this project are `npm run content:validate`, `npm run typecheck`, `npm run lint` and `npm run build`; CI (`.github/workflows/ci.yml`) runs all four on every pull request.
+
+## Directory structure
+
+- `source/أصل الوجود — النسخة المحسنة.docx` — **the single source of truth for the book text.** Every other `source/*` file is an archive and is not read by anything.
+- `scripts/parse-docx.ts` — turns the DOCX into the site's content files (`npm run parse`).
+- `scripts/content/` — `show.ts`, `search.ts`, `edit.ts`, `validate.ts` and their shared `lib.ts`.
+- `data/generated/` — generated, never edited by hand: `toc.json` (tree), `book-0.json` … `book-7.json` (sections with their blocks), `index.json` (flat list with word counts and prev/next), `lastmod.json` (per-section content hash and date for the sitemap).
+- `public/search-docs.json` — generated search corpus loaded by the site's FlexSearch index.
+- `فهرس_الموضوعات.json` — the subject index (`/subject-index`), maintained by hand; its `num` fields must point at existing sections.
+- `app/` — Next.js routes and API routes; `lib/content.ts` reads the generated JSON (server-only) and computes the site statistics (books, sections, words) at runtime.
+- `features/`, `components/`, `services/`, `repositories/`, `interfaces/` — UI, comments, discussions, dashboard (see Architecture).
+- `prisma/` — database schema and migrations (comments, users, questions, contact messages).
+
+## How the DOCX becomes the site
+
+`scripts/parse-docx.ts` reads `word/document.xml` paragraph by paragraph (empty paragraphs are ignored):
+
+1. Everything up to the last table-of-contents line (a line containing a tab and starting with a number) is skipped.
+2. Content ends at the line «خاتمة الكتاب» or «التعريف بالنشر».
+3. **A paragraph whose text starts with a number such as `5.9.2` (optionally followed by `-`, `–`, `—` or `:`) becomes a section heading.** The rest of the line is the section title. Formatting (bold, size, style) plays no part. The first occurrence of a number wins; later repeats are ignored.
+4. Special headings: «بين يدي الباب …» → section `N.0`; «خاتمة الباب …» → `N.z`; «مقدمة الكتاب» → `pre.0`; «تنويه» → `pre.1`. «الباب الأول» … «الباب السابع» set the current book and give its title (with the following line).
+5. Every other paragraph belongs to the current section as a block:
+   - `list` — consecutive Word list paragraphs (numbered if they carry a numbering id).
+   - `callout` — a paragraph containing a citation like `[البقرة: 133]`; the site shows it as a Quran callout.
+   - `paragraph` — everything else. **Sub-headings inside a section are ordinary paragraphs** (they are only short lines).
+6. Word counts, reading time, the search corpus and `lastmod.json` are computed from those blocks. Book statistics on the site are computed from them at runtime.
+
+Word or PDF files are **not** generated. The downloadable PDF is a separate file (`FULL_BOOK_PDF_URL`) that is updated by hand, so any text change leaves the PDF behind; say so in the pull request.
+
+## URLs, anchors and links
+
+- Section slug = its number with dots replaced by dashes (`5.9.2` → `5-9-2`).
+- A chapter page is a top-level node of a book's tree: `/5/5-9`. Deeper sections are anchors on their chapter page: `/5/5-9#5-9-2`. `content:show` prints the URL of each section.
+- References to other sections inside the text («انظر المبحث 3.2.1») are plain text, not links. Never start a paragraph with such a number (rule 3 above).
+- Renumbering sections changes URLs, anchors, the subject index and the sitemap. Do it only when the author asks, and pass `--allow-structure` to the validator deliberately.
+
+## Numbering rules
+
+- Numbers are hierarchical (`5`, `5.9`, `5.9.2`); siblings run 1, 2, 3 … without gaps or repeats (`N.0` intros start at 0).
+- A section's parent must exist; sections appear in numeric order.
+- New sections are created only by adding a numbered heading paragraph, and only on the author's request.
+
+## Arabic text rules
+
+- Apply the author's text **verbatim**: same letters, hamzas (أ إ آ ء ؤ ئ), ى/ي, ة/ه, tatweel, punctuation and quotation marks (“ ” « » " ").
+- Never remove, add or "fix" tashkeel, especially inside Quranic quotations `﴿ … ﴾`. Quranic text is copied exactly as supplied; never retype a verse from memory.
+- Keep citations in the book's form, e.g. `﴿…﴾ (البقرة: 133)` or `[البقرة: 133]`. Remember the bracket form turns the paragraph into a callout.
+- One paragraph = one array item in an edit file. No line breaks or tabs inside a paragraph.
+- Spelling or grammar corrections are made only where the author asked, with `op: "fix"`.
+- All files are UTF-8. Never round-trip the DOCX through another tool; use `npm run content:edit`.
+
+## Editing workflow for scientific revisions
+
+1. `git fetch origin && git switch -c codex/scientific-revision-NNN origin/main` (or another `codex/…` name). Never commit to `main`.
+2. Locate the place: `npm run content:search -- "<words>"`, then `npm run content:show -- <section>`. Note the block number `[n]` (list items are `[n.m]`).
+3. Write the edit file, for example `edits/2026-12-18-5-9-2.json` (kept in the branch as the record of the change):
+
+```json
+{
+  "reason": "طلب المؤلف: إضافة فقرة جديدة وتصحيح فقرة في المبحث 5.9.2",
+  "edits": [
+    { "op": "insert-after", "section": "5.9.2", "block": 10,
+      "paragraphs": ["<sub-heading line>", "<new paragraph>"] },
+    { "op": "replace", "section": "5.9.2", "target": "<the full current text of the paragraph>",
+      "paragraphs": ["<new paragraph 1>", "<new paragraph 2>"] },
+    { "op": "insert-before", "section": "1.1.3", "block": 0, "paragraphs": ["…"] },
+    { "op": "fix", "section": "5.9.2", "block": 1, "find": "محكم", "replace": "مُحكَم" }
+  ]
+}
+```
+
+   - Address the existing paragraph with `block` (from `content:show`) or `target` (its exact full text), not both.
+   - `replace` swaps one paragraph for one or more; `insert-before` / `insert-after` add paragraphs next to it; `fix` replaces one exact string that occurs once in that paragraph.
+   - New paragraphs get the book's standard body formatting. Insert a sub-heading as its own short paragraph, as the book does.
+4. `npm run content:edit -- edits/<file>.json --dry-run`, then without `--dry-run`. The tool refuses to write when the generated files are out of date, when a target is missing or ambiguous, when new text would create a section heading, when brackets ﴿ ﴾ are unbalanced, or when any section other than the named ones would change. On success it updates the DOCX, runs `npm run parse` and prints a change summary.
+5. `npm run content:validate -- --content-only` and read its report: the changed sections with before/after text, duplicate and overlap warnings, diacritics checks, search checks, and files changed outside the book content. Fix every error. Report every overlap warning to the author; do not reword the author's text to remove it.
+6. `git diff --stat` and `git diff -- data/generated` to show exactly what changed (the DOCX diff is binary; the generated JSON is the readable diff).
+7. `npm run typecheck && npm run lint && npm run build`.
+8. Commit the DOCX, `data/generated/*`, `public/search-docs.json` and the edit file with a message that names the sections and the reason. Open a **draft** pull request only when the user allows it; paste the change summary and the validation result into its description and mention that the PDF is not updated.
+9. Never merge, never enable auto-merge, never push to `main`, never deploy. Publishing happens only when the author approves and merges.
+
+## Safety rules for agents
+
+- Do not use production secrets. The build needs only the placeholder variables in `.env.example` and CI (`NEXT_PUBLIC_DATA_BACKEND=prisma`, `NEXT_PUBLIC_SITE_URL`, a dummy `DATABASE_URL`). Never ask for or store tokens or passwords in the repository or in chat.
+- Do not run database migrations, seeds or scripts against a real database.
+- Do not edit `data/generated/*` or `public/search-docs.json` by hand; they must equal what `npm run parse` produces (the validator checks this).
+- Keep each pull request to one coherent set of author-approved changes.
+- When a requested change is unclear, or the target paragraph cannot be found exactly, stop and ask instead of guessing.
 
 ## Architecture
-- Content source: `source/` (Arabic DOCX + HTML TOC). Run `npm run parse` to regenerate `data/generated/{toc.json, book-1..7.json, index.json}`.
-- 686 sections across 7 chapters. Routes: `/` (landing), `/[bab]` (chapter), `/[bab]/[section]` (reader), `/index` (full TOC).
-- RTL Arabic (`dir="rtl" lang="ar"`), manuscript theme (paper/ink/gold), Amiri/Reem Kufi/Noto Naskh fonts.
-- Dark/light via `next-themes` (class strategy).
-- **Full-text search** (Phase 2): FlexSearch with custom Arabic encoder; `public/search-docs.json` generated by `npm run parse`; Ctrl+K command palette (`features/search/`).
-- **Auth + discussions** (Phase 3): Client-side repository pattern — see `interfaces/` (contracts), `services/` (business logic + permissions), `repositories/` (LocalStorage adapters). UI never touches `localStorage` directly; it goes through React contexts (`features/auth`, `features/notifications`) → services → repositories. Text selection in a section opens a popover (Highlight / Comment → discussion thread). Two roles: `user` (create/like/edit-own), `admin` (reply/resolve/reopen/pin/delete-any + dashboard at `/dashboard`). Seeded admin: `admin@asl-alwujud.local` / `admin123`. Notifications fire on admin reply/resolve/reopen. Swap the LocalStorage adapters for Supabase/Firebase/REST/GraphQL by implementing the same interfaces — no UI changes.
-- **PostgreSQL backend** (Phase 4): `NEXT_PUBLIC_DATA_BACKEND=prisma` switches the container (`services/container.ts`) from LocalStorage adapters to REST adapters (`repositories/rest/`) that call Next.js API routes (`app/api/**`). The API routes use Prisma 7 + `@prisma/adapter-pg` + cookie sessions (`lib/server-auth.ts`). Server-side permission checks reuse the same `services/permissions.ts` as the client (defense-in-depth). Identity is derived from the session cookie server-side — client-sent user IDs are ignored. Password hashing: scrypt (`lib/server-auth.ts`). Prisma 7 notes: `schema.prisma` datasource has no `url` (it lives in `prisma.config.ts`); `PrismaClient` requires a driver adapter. The REST notification adapter's `create` is a no-op — API routes create notifications server-side after admin reply/resolve/reopen.
-- Old server-side comment system (API routes + Vercel KV) was **removed**. `@vercel/kv` is no longer used.
+
+- RTL Arabic (`dir="rtl" lang="ar"`), manuscript theme (paper/ink/gold), Amiri / Reem Kufi / Noto Naskh fonts; dark/light via `next-themes` (class strategy).
+- Routes: `/` (landing), `/[bab]` (book), `/[bab]/[chapter]` (reader, sections as anchors), `/toc`, `/subject-index`, `/contact`, `/ask`, `/dashboard` (admin).
+- **Full-text search**: FlexSearch with the Arabic normalizer in `lib/arabic.ts`; corpus `public/search-docs.json`; Ctrl+K palette in `features/search/`.
+- **Auth + discussions**: repository pattern — `interfaces/` (contracts), `services/` (business logic + permissions), `repositories/` (LocalStorage adapters, or REST adapters in `repositories/rest/`). UI goes through React contexts (`features/auth`, `features/notifications`) → services → repositories. Roles: `user` and `admin`.
+- **PostgreSQL backend**: `NEXT_PUBLIC_DATA_BACKEND=prisma` makes `services/container.ts` use the REST adapters, which call `app/api/**`. API routes use Prisma 7 + `@prisma/adapter-pg` + cookie sessions (`lib/server-auth.ts`, scrypt hashing). Server-side permission checks reuse `services/permissions.ts`; identity comes from the session cookie only. Prisma 7: the datasource URL lives in `prisma.config.ts`; `PrismaClient` needs a driver adapter.
+- **Visitor comments, questions and contact messages** are stored in the database and moderated in `/dashboard`; email notifications go through Gmail SMTP (`lib/email.ts`).
 
 ## Code style
+
 - DO NOT add comments unless explicitly requested.
 - Server Components by default; mark interactive islands with `"use client"`.
-- Content loader is server-only (`lib/content.ts` reads generated JSON via `fs`).
-
+- React 19 hook rules are strict; avoid `setState` inside `useEffect`.
+- `lib/content.ts` is server-only (reads generated JSON via `fs`).
