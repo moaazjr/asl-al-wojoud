@@ -315,8 +315,8 @@ if (baseRef) {
     }
 
     step("Files changed outside the content scope");
-    const tracked = execFileSync("git", ["diff", "--name-only", baseRef], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    const untracked = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
+    const tracked = execFileSync("git", ["-c", "core.quotepath=false", "diff", "--name-only", baseRef], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const untracked = execFileSync("git", ["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" });
     const files = [...new Set(`${tracked}\n${untracked}`.split("\n").map((f) => f.trim()).filter(Boolean))];
     const outside = files.filter((f) => !CONTENT_SCOPE(f));
     if (outside.length) {
