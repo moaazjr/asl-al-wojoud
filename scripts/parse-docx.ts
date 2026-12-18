@@ -1,33 +1,61 @@
 import AdmZip from "adm-zip";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { updateLastmod, type LastmodMap } from "../lib/content-lastmod";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SOURCE_DIR = resolve(ROOT, "source");
-const OUT_DIR = resolve(ROOT, "data", "generated");
+export const OUT_DIR = resolve(ROOT, "data", "generated");
 const PUBLIC_DIR = resolve(ROOT, "public");
 
-const DOCX_PATH = resolve(
+export const DOCX_PATH = resolve(
   SOURCE_DIR,
   "أصل الوجود — النسخة المحسنة.docx",
 );
-const BOOK_COUNT = 7;
+export const BOOK_COUNT = 7;
 
 const BOOK_ORDINALS: Record<string, number> = {
   "الأول": 1, "الثاني": 2, "الثالث": 3,
   "الرابع": 4, "الخامس": 5, "السادس": 6, "السابع": 7,
 };
 
-interface Para {
+export interface Para {
   text: string;
   headingStyle: boolean;
   listItem: boolean;
   numId?: string;
 }
 
-function parseParagraphs(xml: string): Para[] {
-  const matches = xml.match(/<w:p[ >].*?<\/w:p>/gs) ?? [];
+export const PARAGRAPH_RE = /<w:p[ >].*?<\/w:p>/gs;
+
+function decodeXml(value: string): string {
+  return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);/g, (_, e: string) => {
+    if (e === "amp") return "&";
+    if (e === "lt") return "<";
+    if (e === "gt") return ">";
+    if (e === "quot") return '"';
+    if (e === "apos") return "'";
+    return String.fromCodePoint(
+      e.startsWith("#x") ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10),
+    );
+  });
+}
+
+export function paragraphText(pxml: string): string {
+  const textParts: string[] = [];
+  const tokenRe = /<w:t[^>]*>([^<]*)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>/g;
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(pxml)) !== null) {
+    if (m[0].startsWith("<w:tab")) textParts.push("\t");
+    else if (m[0].startsWith("<w:br")) textParts.push("\n");
+    else textParts.push(decodeXml(m[1]));
+  }
+  return textParts.join("").trim();
+}
+
+export function parseParagraphs(xml: string): Para[] {
+  const matches = xml.match(PARAGRAPH_RE) ?? [];
   return matches
     .map((pxml) => {
       const bold =
@@ -39,24 +67,15 @@ function parseParagraphs(xml: string): Para[] {
       let numId: string | undefined;
       const numIdMatch = pxml.match(/<w:numId\s+w:val="([^"]+)"/);
       if (numIdMatch) numId = numIdMatch[1];
-      const textParts: string[] = [];
-      const tokenRe =
-        /<w:t[^>]*>([^<]*)<\/w:t>|<w:tab\b[^>]*\/>|<w:br\b[^>]*\/>/g;
-      let m: RegExpExecArray | null;
-      while ((m = tokenRe.exec(pxml)) !== null) {
-        if (m[0].startsWith("<w:tab")) textParts.push("\t");
-        else if (m[0].startsWith("<w:br")) textParts.push("\n");
-        else textParts.push(m[1]);
-      }
-      return { text: textParts.join("").trim(), headingStyle, listItem, numId };
+      return { text: paragraphText(pxml), headingStyle, listItem, numId };
     })
     .filter((p) => p.text.length > 0);
 }
 
-const numRe = /^(\d+(?:\.\d+)+)(?:\s*[-–—:\sـ])*\s*(.*)$/;
-const citationRe = /\[\s*([^\[\]:]+?)\s*:\s*([^\[\]]+?)\s*\]/;
+export const numRe = /^(\d+(?:\.\d+)+)(?:\s*[-–—:\sـ])*\s*(.*)$/;
+export const citationRe = /\[\s*([^\[\]:]+?)\s*:\s*([^\[\]]+?)\s*\]/;
 
-function countWords(blocks: { text: string; items?: string[] }[]): number {
+export function countWords(blocks: { text: string; items?: string[] }[]): number {
   let n = 0;
   for (const b of blocks) {
     if (b.items) for (const it of b.items) n += it.trim().split(/\s+/).length;
@@ -134,7 +153,7 @@ function buildTree(nodes: TocNode[]): TocNode[] {
   return roots;
 }
 
-function isBookTitleLine(text: string): boolean {
+export function isBookTitleLine(text: string): boolean {
   return /^الباب\s+(الأول|الثاني|الثالث|الرابع|الخامس|السادس|السابع)$/.test(text.trim());
 }
 
@@ -145,20 +164,26 @@ function getBookNumberFromTitle(text: string): number | null {
   return null;
 }
 
-function main() {
-  mkdirSync(OUT_DIR, { recursive: true });
-
-  const zip = new AdmZip(DOCX_PATH);
-  const xml = zip.readAsText("word/document.xml", "utf8");
-  const allParas = parseParagraphs(xml);
-  console.log(`Parsed ${allParas.length} non-empty paragraphs from DOCX`);
-
+export function findTocEnd(allParas: { text: string }[]): number {
   let lastTocIdx = 0;
   for (let i = 0; i < allParas.length; i++) {
     if (allParas[i].text.includes("\t") && /^\d+\.\d+/.test(allParas[i].text))
       lastTocIdx = i;
   }
-  console.log(`TOC section ends at paragraph index ${lastTocIdx}`);
+  return lastTocIdx;
+}
+
+export function generateContent(
+  docxPath: string = DOCX_PATH,
+  log: (msg: string) => void = () => {},
+) {
+  const zip = new AdmZip(docxPath);
+  const xml = zip.readAsText("word/document.xml", "utf8");
+  const allParas = parseParagraphs(xml);
+  log(`Parsed ${allParas.length} non-empty paragraphs from DOCX`);
+
+  const lastTocIdx = findTocEnd(allParas);
+  log(`TOC section ends at paragraph index ${lastTocIdx}`);
 
   const contentParas = allParas.slice(lastTocIdx + 1);
 
@@ -171,7 +196,7 @@ function main() {
     }
   }
   const paras = contentParas.slice(0, contentEndIdx);
-  console.log(`Content paragraphs: ${paras.length}`);
+  log(`Content paragraphs: ${paras.length}`);
 
   const bookTitleMap = new Map<number, string>();
   for (let i = 0; i < paras.length; i++) {
@@ -192,14 +217,14 @@ function main() {
           }
         }
         bookTitleMap.set(bn, fullTitle);
-        console.log(`Book ${bn} title: ${fullTitle}`);
+        log(`Book ${bn} title: ${fullTitle}`);
       }
     }
   }
 
   for (let bn = 1; bn <= BOOK_COUNT; bn++) {
     if (!bookTitleMap.has(bn)) {
-      console.log(`WARNING: Book ${bn} title not found, using fallback`);
+      log(`WARNING: Book ${bn} title not found, using fallback`);
       bookTitleMap.set(bn, `الباب ${bn}`);
     }
   }
@@ -306,7 +331,7 @@ function main() {
     index: idx,
   }));
 
-  console.log(`Total headings found: ${headings.length}`);
+  log(`Total headings found: ${headings.length}`);
 
   const headingIndices = new Set(headingByIndex.keys());
   const contentByNum = new Map<string, Para[]>();
@@ -364,13 +389,6 @@ function main() {
     });
   }
 
-  writeFileSync(
-    resolve(OUT_DIR, "toc.json"),
-    JSON.stringify(booksOut, null, 2),
-    "utf8",
-  );
-  console.log("Wrote toc.json");
-
   const flatList: {
     num: string;
     slug: string;
@@ -384,6 +402,7 @@ function main() {
   }[] = [];
 
   const allSections: { slug: string; title: string; desc?: string; blocks: unknown }[] = [];
+  const bookFiles: unknown[][] = [];
 
   for (let n = 0; n <= BOOK_COUNT; n++) {
     const nodes = allNodes.filter((x) => x.bookNumber === n);
@@ -394,11 +413,7 @@ function main() {
       const readingTime = Math.max(1, Math.round(wordCount / 180));
       return { ...node, blocks, wordCount, readingTime };
     });
-    writeFileSync(
-      resolve(OUT_DIR, `book-${n}.json`),
-      JSON.stringify(sectionsOut, null, 2),
-      "utf8",
-    );
+    bookFiles.push(sectionsOut);
     allSections.push(...sectionsOut);
     for (const s of sectionsOut) {
       flatList.push({
@@ -414,31 +429,11 @@ function main() {
       });
     }
   }
-  console.log("Wrote book-*.json");
-
-  const lastmodPath = resolve(OUT_DIR, "lastmod.json");
-  const previousLastmod: LastmodMap = existsSync(lastmodPath)
-    ? JSON.parse(readFileSync(lastmodPath, "utf8"))
-    : {};
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Damascus" }).format(new Date());
-  const lastmod = updateLastmod(previousLastmod, allSections, today);
-  writeFileSync(lastmodPath, JSON.stringify(lastmod, null, 2), "utf8");
-  const changed = Object.entries(lastmod).filter(
-    ([slug, entry]) => previousLastmod[slug]?.hash !== entry.hash,
-  ).length;
-  console.log(`Wrote lastmod.json (${changed} sections changed)`);
-
   const flatWithNav = flatList.map((s, i) => ({
     ...s,
     prev: i > 0 ? flatList[i - 1] : undefined,
     next: i < flatList.length - 1 ? flatList[i + 1] : undefined,
   }));
-  writeFileSync(
-    resolve(OUT_DIR, "index.json"),
-    JSON.stringify(flatWithNav, null, 2),
-    "utf8",
-  );
-
   const searchDocs: {
     i: number;
     s: string;
@@ -470,21 +465,52 @@ function main() {
       });
     }
   }
+  return { toc: booksOut, bookFiles, allSections, index: flatWithNav, searchDocs, flatList };
+}
+
+export function serializeContent(content: ReturnType<typeof generateContent>) {
+  const files: Record<string, string> = {
+    "data/generated/toc.json": JSON.stringify(content.toc, null, 2),
+    "data/generated/index.json": JSON.stringify(content.index, null, 2),
+    "public/search-docs.json": JSON.stringify(content.searchDocs),
+  };
+  content.bookFiles.forEach((sections, n) => {
+    files[`data/generated/book-${n}.json`] = JSON.stringify(sections, null, 2);
+  });
+  return files;
+}
+
+function main() {
+  const content = generateContent(DOCX_PATH, (msg) => console.log(msg));
+  mkdirSync(OUT_DIR, { recursive: true });
   mkdirSync(PUBLIC_DIR, { recursive: true });
-  writeFileSync(
-    resolve(PUBLIC_DIR, "search-docs.json"),
-    JSON.stringify(searchDocs),
-    "utf8",
-  );
+  for (const [rel, body] of Object.entries(serializeContent(content))) {
+    writeFileSync(resolve(ROOT, rel), body, "utf8");
+  }
+  console.log("Wrote toc.json, index.json, book-*.json");
+
+  const lastmodPath = resolve(OUT_DIR, "lastmod.json");
+  const previousLastmod: LastmodMap = existsSync(lastmodPath)
+    ? JSON.parse(readFileSync(lastmodPath, "utf8"))
+    : {};
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Damascus" }).format(new Date());
+  const lastmod = updateLastmod(previousLastmod, content.allSections, today);
+  writeFileSync(lastmodPath, JSON.stringify(lastmod, null, 2), "utf8");
+  const changed = Object.entries(lastmod).filter(
+    ([slug, entry]) => previousLastmod[slug]?.hash !== entry.hash,
+  ).length;
+  console.log(`Wrote lastmod.json (${changed} sections changed)`);
   console.log(
-    `Wrote search-docs.json (${(JSON.stringify(searchDocs).length / 1024).toFixed(0)} KB)`,
+    `Wrote search-docs.json (${(JSON.stringify(content.searchDocs).length / 1024).toFixed(0)} KB)`,
   );
 
-  const empty = flatList.filter((s) => s.wordCount === 0).length;
-  const totalWords = flatList.reduce((a, s) => a + s.wordCount, 0);
+  const empty = content.flatList.filter((s) => s.wordCount === 0).length;
+  const totalWords = content.flatList.reduce((a, s) => a + s.wordCount, 0);
   console.log(
-    `Done. ${flatList.length} sections (${empty} empty), ~${totalWords.toLocaleString("en-US")} words.`,
+    `Done. ${content.flatList.length} sections (${empty} empty), ~${totalWords.toLocaleString("en-US")} words.`,
   );
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main();
+}

@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Build and validate
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_DATA_BACKEND: prisma
+      NEXT_PUBLIC_SITE_URL: https://asl-al-wojoud.io
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx prisma generate
+
+      - name: Validate book content
+        run: npm run content:validate -- --base "origin/${{ github.base_ref || 'main' }}"
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - run: npm run build
