@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { isUnnumberedBookBoundary } from "@/lib/route";
-import { Clock, FileText } from "lucide-react";
+import { ArrowLeft, ArrowRight, Clock, FileText } from "lucide-react";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { PrevNextNav } from "@/components/content/prev-next-nav";
 import { CopyLinkButton } from "@/components/content/copy-link-button";
@@ -73,6 +74,17 @@ export default async function ChapterPage({
 
   const showBookNavigation = bookNumber === 6 && chapter === "6-1";
   const isTruthChapter = bookNumber === 2 && chapter === "2-2";
+  const isNavigationSample = chapterData.num === "pre.2" || chapterData.num === "1.0";
+  const sampleOpening = ["بسم الله الرحمن الرحيم", "الباب الأول", "الله وأصل الوجود"];
+  const sourceOpening = isNavigationSample
+    ? getChapter(0, "pre-2")?.blocks.slice(-sampleOpening.length)
+    : undefined;
+  const hasSampleOpening =
+    sourceOpening !== undefined && sourceOpening.length === sampleOpening.length &&
+    sourceOpening.every((block, index) => block.type === "paragraph" && block.text === sampleOpening[index]);
+  const readerBlocks = chapterData.num === "pre.2" && hasSampleOpening
+    ? chapterData.blocks.slice(0, -sampleOpening.length)
+    : chapterData.blocks;
 
   const jsonLd = chapterJsonLd({
     path: `/${chapterData.bookNumber}/${chapterData.slug}`,
@@ -104,6 +116,13 @@ export default async function ChapterPage({
         data-chapter-title={chapterData.title}
         className="group relative mb-8 scroll-mt-24 border-b border-line pb-6"
       >
+        {chapterData.num === "1.0" && hasSampleOpening && (
+          <div className="mb-8 space-y-3 border-b border-line pb-6 text-center">
+            <p className="font-amiri text-2xl text-ink">{sampleOpening[0]}</p>
+            <p className="font-kufi text-sm font-semibold text-accent">{sampleOpening[1]}</p>
+            <p className="font-amiri text-3xl font-bold text-ink sm:text-4xl">{sampleOpening[2]}</p>
+          </div>
+        )}
         {!isUnnumberedBookBoundary(chapterData.num) && (
           <span className="mb-3 inline-block rounded-md bg-accent-soft px-2.5 py-1 font-kufi text-xs font-semibold text-accent">
             {chapterData.num}
@@ -140,9 +159,9 @@ export default async function ChapterPage({
 
       {showBookNavigation && <ChapterIntroBanner />}
 
-      {chapterData.blocks.length > 0 && (
+      {readerBlocks.length > 0 && (
         <div className="mt-6">
-          <ContentRenderer blocks={chapterData.blocks} />
+          <ContentRenderer blocks={readerBlocks} />
         </div>
       )}
       <ChapterContent
@@ -173,6 +192,33 @@ export default async function ChapterPage({
 
       {showBookNavigation && <ChapterEndNavigationBox />}
 
+      {isNavigationSample && (
+        <nav aria-label="الانتقال بين الفصول" className="mt-8 space-y-3 border-t border-line pt-5">
+          {next && (
+            <Link
+              href={`/${next.bookNumber}/${next.slug}`}
+              className="group flex items-center justify-between gap-4 rounded-xl border border-accent-bright bg-accent-soft/50 p-5 transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <div className="space-y-2">
+                <p className="font-kufi text-sm font-semibold text-accent">متابعة القراءة</p>
+                <p className="font-kufi text-xs text-ink-soft">{next.bookTitle}</p>
+                <p className="font-amiri text-2xl font-bold text-ink">{next.title}</p>
+              </div>
+              <ArrowLeft aria-hidden="true" className="h-6 w-6 shrink-0 text-accent" />
+            </Link>
+          )}
+          {prev && (
+            <Link
+              href={`/${prev.bookNumber}/${prev.slug}`}
+              className="inline-flex items-center gap-2 rounded-md p-2 font-kufi text-xs text-ink-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              الفصل السابق: {prev.title}
+            </Link>
+          )}
+        </nav>
+      )}
+
       <div className="mt-10">
         <CitationBox title={chapterData.title} />
       </div>
@@ -196,7 +242,7 @@ export default async function ChapterPage({
         </div>
       </section>
 
-      <PrevNextNav prev={prev} next={next} />
+      {!isNavigationSample && <PrevNextNav prev={prev} next={next} />}
 
       <FloatingCommentButton sectionId={`${bab}/${chapter}`} />
     </>
