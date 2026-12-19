@@ -9,7 +9,7 @@ import { ReadingProgress } from "@/components/layout/reading-progress";
 import { ChapterContent } from "@/components/content/chapter-content";
 import { ChapterJumpLink } from "@/components/content/chapter-jump-link";
 import { ChapterEndNavigationBox } from "@/components/content/chapter-end-navigation-box";
-import { ChapterIntroBanner } from "@/components/content/chapter-intro-banner";
+import { openingLength, readingDuration } from "@/lib/reading";
 import { ContentRenderer } from "@/components/content/content-renderer";
 import { CitationBox } from "@/components/content/citation-box";
 import { BookDownloadCta } from "@/components/analytics/book-download-cta";
@@ -73,33 +73,9 @@ export default async function ChapterPage({
 
   const showBookNavigation = bookNumber === 6 && chapter === "6-1";
   const isTruthChapter = bookNumber === 2 && chapter === "2-2";
-  const openings = [
-    ["بسم الله الرحمن الرحيم", "الباب الأول", "الله وأصل الوجود"],
-    ["الباب الثاني", "نظام الوجود ومقامات التدبير"],
-    ["الباب الثالث", "الإنسان وموضعه من الوجود"],
-    ["الباب الرابع", "ميزان الفعل الإنسانيّ"],
-    ["الباب الخامس", "العمران الإنسانيّ والتشريع"],
-    ["الباب السادس", "المصير الإنسانيّ"],
-    ["الباب السابع", "مفاتيح تدبر كتاب الله"],
-  ];
-  function openingFrom(previousBook: number): string[] {
-    const expected = openings[previousBook];
-    if (!expected) return [];
-    const source = getChapter(previousBook, previousBook === 0 ? "pre-2" : `${previousBook}-z`);
-    const target = getChapter(previousBook + 1, `${previousBook + 1}-0`);
-    const tail = source?.blocks.slice(-expected.length);
-    return target && tail?.length === expected.length &&
-      tail.every((block, i) => block.type === "paragraph" && block.text === expected[i])
-      ? expected : [];
-  }
-  const opening = chapterData.num === `${bookNumber}.0` && bookNumber >= 1 && bookNumber <= 7
-    ? openingFrom(bookNumber - 1) : [];
-  const outgoing = chapterData.num === "pre.2" || (bookNumber >= 1 && bookNumber <= 6 && chapterData.num === `${bookNumber}.z`)
-    ? openingFrom(bookNumber) : [];
-  const readerBlocks = outgoing.length ? chapterData.blocks.slice(0, -outgoing.length) : chapterData.blocks;
-  const openingWords = (lines: string[]) => lines.reduce((sum, line) => sum + line.trim().split(/\s+/).length, 0);
-  const readerWords = chapterData.wordCount + openingWords(opening) - openingWords(outgoing);
-  const readerMinutes = Math.max(1, Math.round(readerWords / 180));
+  const count = openingLength(chapterData.num);
+  const opening = chapterData.blocks.slice(0, count).map((block) => block.text);
+  const readerBlocks = chapterData.blocks.slice(count);
 
   const jsonLd = chapterJsonLd({
     path: `/${chapterData.bookNumber}/${chapterData.slug}`,
@@ -107,7 +83,7 @@ export default async function ChapterPage({
     description: chapterData.desc ?? getChapterExcerpt(chapterData),
     bookTitle: book?.titleOnly ?? `الباب ${bookNumber}`,
     bookPath: `/${bookNumber}`,
-    wordCount: readerWords,
+    wordCount: chapterData.wordCount,
   });
 
   return (
@@ -157,10 +133,10 @@ export default async function ChapterPage({
         <div className="mt-4 flex flex-wrap items-center gap-4 font-kufi text-xs text-ink-faint">
           <span className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5" />
-            {readerMinutes} دقائق قراءة
+            مدة القراءة: {readingDuration(chapterData.readingTime)}
           </span>
           <span className="flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5" />~{readerWords} كلمة
+            <FileText className="h-3.5 w-3.5" />~{chapterData.wordCount} كلمة
           </span>
           {!isUnnumberedBookBoundary(chapterData.num) && (
             <span className="flex items-center gap-1.5">
@@ -170,9 +146,7 @@ export default async function ChapterPage({
         </div>
       </header>
 
-      <BookDownloadCta />
-
-      {showBookNavigation && <ChapterIntroBanner />}
+      {!showBookNavigation && <BookDownloadCta />}
 
       {readerBlocks.length > 0 && (
         <div className="mt-6">
@@ -205,8 +179,6 @@ export default async function ChapterPage({
         />
       )}
 
-      {showBookNavigation && <ChapterEndNavigationBox />}
-
       {(prev || next) && (
         <nav aria-label="الانتقال بين الفصول" className="mt-8 space-y-3 border-t border-line pt-5">
           {next && (
@@ -233,6 +205,8 @@ export default async function ChapterPage({
           )}
         </nav>
       )}
+
+      {showBookNavigation && <ChapterEndNavigationBox />}
 
       <div className="mt-10">
         <CitationBox title={chapterData.title} />

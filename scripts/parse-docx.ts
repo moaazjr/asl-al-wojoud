@@ -1,3 +1,4 @@
+import { openingLength, readingMinutes } from "../lib/reading";
 import AdmZip from "adm-zip";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -375,6 +376,20 @@ export function generateContent(
     if (currentNum) contentByNum.get(currentNum)!.push(paras[i]);
   }
 
+  for (let book = 1; book <= BOOK_COUNT; book++) {
+    const num = `${book}.0`;
+    const previous = contentByNum.get(book === 1 ? "pre.2" : `${book - 1}.z`);
+    const opening = contentByNum.get(num);
+    const count = openingLength(num);
+    const tail = previous?.slice(-count);
+    if (!previous || !opening || !tail || tail.length !== count ||
+        tail.slice(-2).map((p) => p.text).join(": ") !== bookTitleMap.get(book) ||
+        (book === 1 && tail[0].text !== "بسم الله الرحمن الرحيم")) {
+      throw new Error(`Unexpected opening before ${num}; check the Word source`);
+    }
+    opening.unshift(...previous.splice(-count));
+  }
+
   const allNodes: TocNode[] = headings.map((h) => {
     const level = h.num.startsWith("pre.") || h.num === "post.0"
       ? 2
@@ -442,7 +457,7 @@ export function generateContent(
       const body = contentByNum.get(node.num) ?? [];
       const blocks = buildBlocks(body);
       const wordCount = countWords(blocks);
-      const readingTime = Math.max(1, Math.round(wordCount / 180));
+      const readingTime = readingMinutes(wordCount);
       return { ...node, blocks, wordCount, readingTime };
     });
     bookFiles.push(sectionsOut);

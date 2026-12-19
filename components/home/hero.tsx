@@ -53,7 +53,7 @@ export function HomeHero({
         <FadeIn delay={0.25} className="mt-10">
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Button asChild size="lg">
-              <Link href="/1/1-1">
+              <Link href="/0/pre-0">
                 اقرأ الكتاب
                 <ArrowLeft className="h-4 w-4" />
               </Link>

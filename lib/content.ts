@@ -2,7 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Book, ContentBlock, FlatSection, Section, TocSection } from "@/types/content";
-import { siteConfig } from "@/data/site";
+import { readingMinutes } from "./reading";
 
 const GEN_DIR = resolve(process.cwd(), "data", "generated");
 const ROOT_DIR = resolve(process.cwd());
@@ -136,13 +136,13 @@ export function getBabs() {
 
 export function getStats() {
   const flat = getFlatIndex();
+  const words = flat.reduce((sum, section) => sum + section.wordCount, 0);
   return {
     books: getBabs().length,
     sections: flat.length,
-    words: siteConfig.bookWords,
-    readingTimeHours: Math.round(
-      flat.reduce((sum, s) => sum + s.readingTime, 0) / 60,
-    ),
+    words,
+    readingTimeMinutes: readingMinutes(words),
+    readingTimeHours: Math.round(words / (180 * 60)),
   };
 }
 
@@ -300,7 +300,7 @@ function toChapter(
 ): Chapter {
   const root = toChapterSection(node, flatMap);
   const words = countChapterWords(root);
-  const minutes = Math.max(1, Math.round(words / 180));
+  const minutes = readingMinutes(words);
   return {
     num: root.num,
     slug: root.slug,

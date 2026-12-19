@@ -15,7 +15,8 @@ import { ChapterTracker } from "@/components/analytics/chapter-tracker";
 import { PageViewTracker } from "@/components/analytics/page-view-tracker";
 import { siteConfig } from "@/data/site";
 import { ogImages, twitterShare } from "@/lib/share-image";
-import { getStats } from "@/lib/content";
+import { OnThisPageSheet } from "@/components/content/on-this-page-sheet";
+import { getNavOutline, getStats } from "@/lib/content";
 import { bookJsonLd, serializeJsonLd } from "@/lib/jsonld";
 import "./globals.css";
 
@@ -108,6 +109,7 @@ export default function RootLayout({
                     }}
                   />
                   <Navbar />
+                  <OnThisPageSheet books={getNavOutline()} />
                   <ScrollToHash />
                   <ChapterTracker />
                   <PageViewTracker />

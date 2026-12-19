@@ -1,0 +1,48 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { indexTitles, rankResults } from "../../features/search/titles";
+import type { SearchDoc } from "../../features/search/types";
+import { encodeArabicSearch } from "../../lib/arabic";
+import { getAdjacentChapters, getBabs, getBookSections, getStats, getToc } from "../../lib/content";
+import { readingDuration } from "../../lib/reading";
+
+test("each opening belongs to its own book in both reading and search", () => {
+  const docs: SearchDoc[] = JSON.parse(readFileSync("public/search-docs.json", "utf8"));
+  const titles = indexTitles(docs);
+  assert.equal(getBabs().length, 7);
+  for (const book of getBabs()) {
+    const n = book.number;
+    const prefix = book.title.split(": ");
+    if (n === 1) prefix.unshift("بسم الله الرحمن الرحيم");
+    const first = getBookSections(n)[0];
+    assert.equal(first.num, n + ".0");
+    assert.deepEqual(first.blocks.slice(0, prefix.length).map(b => b.text), prefix);
+    const previous = getBookSections(n - 1).at(-1)!;
+    assert.notEqual(previous.blocks.at(-1)?.text, book.titleOnly);
+    const doc = docs.find(d => d.n === first.num)!;
+    assert.ok(doc.c.startsWith(prefix.join(" ")));
+    assert.ok(!docs.find(d => d.n === previous.num)!.c.endsWith(book.titleOnly));
+    const exact = titles.get(encodeArabicSearch(book.titleOnly).join(" ")) ?? [];
+    assert.deepEqual(rankResults(exact, [docs[0], doc], 3), [doc, docs[0]]);
+  }
+});
+
+test("continuous reading follows the entire table of contents in both directions", () => {
+  const pages = getToc().flatMap(b => b.sections);
+  assert.equal(pages[0].slug, "pre-0");
+  assert.equal(pages.at(-1)?.slug, "post-0");
+  assert.equal(new Set(pages.map(p => p.slug)).size, pages.length);
+  pages.forEach((p, i) => {
+    const { prev, next } = getAdjacentChapters(p.bookNumber, p.slug);
+    assert.equal(prev?.slug, pages[i - 1]?.slug);
+    assert.equal(next?.slug, pages[i + 1]?.slug);
+  });
+});
+
+test("round once for the whole book and use Arabic minute forms", () => {
+  const stats = getStats();
+  assert.equal(stats.readingTimeMinutes, Math.round(stats.words / 180));
+  assert.deepEqual([1, 2, 3, 10, 11].map(readingDuration),
+    ["دقيقة واحدة", "دقيقتان", "3 دقائق", "10 دقائق", "11 دقيقة"]);
+});
