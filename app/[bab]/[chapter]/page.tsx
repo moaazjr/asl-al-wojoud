@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { isUnnumberedBookBoundary } from "@/lib/route";
 import { Clock, FileText } from "lucide-react";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { PrevNextNav } from "@/components/content/prev-next-nav";
@@ -103,9 +104,11 @@ export default async function ChapterPage({
         data-chapter-title={chapterData.title}
         className="group relative mb-8 scroll-mt-24 border-b border-line pb-6"
       >
-        <span className="mb-3 inline-block rounded-md bg-accent-soft px-2.5 py-1 font-kufi text-xs font-semibold text-accent">
-          {chapterData.num}
-        </span>
+        {!isUnnumberedBookBoundary(chapterData.num) && (
+          <span className="mb-3 inline-block rounded-md bg-accent-soft px-2.5 py-1 font-kufi text-xs font-semibold text-accent">
+            {chapterData.num}
+          </span>
+        )}
         <div className="flex items-start gap-2">
           <h1 className="flex-1 font-amiri text-3xl font-bold leading-snug text-ink sm:text-4xl">
             {chapterData.title}
@@ -125,9 +128,11 @@ export default async function ChapterPage({
           <span className="flex items-center gap-1.5">
             <FileText className="h-3.5 w-3.5" />~{chapterData.wordCount} كلمة
           </span>
-          <span className="flex items-center gap-1.5">
-            {chapterData.sections.length} مبحثاً في هذا الفصل
-          </span>
+          {!isUnnumberedBookBoundary(chapterData.num) && (
+            <span className="flex items-center gap-1.5">
+              {chapterData.sections.length} مبحثاً في هذا الفصل
+            </span>
+          )}
         </div>
       </header>
 

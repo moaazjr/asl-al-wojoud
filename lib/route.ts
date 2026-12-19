@@ -1,3 +1,7 @@
+export function isUnnumberedBookBoundary(num: string): boolean {
+  return num === "pre.2" || num === "post.0";
+}
+
 export function sectionRoute(
   bookNumber: number,
   num: string,
