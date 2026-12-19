@@ -15,8 +15,8 @@
       "level": 2,
       "bookNumber": 0,
       "bookTitle": "المقدمة والمقدّمات",
-      "wordCount": 1467,
-      "readingTime": 8
+      "wordCount": 740,
+      "readingTime": 4
     }
   },
   {
@@ -26,8 +26,8 @@
     "level": 2,
     "bookNumber": 0,
     "bookTitle": "المقدمة والمقدّمات",
-    "wordCount": 1467,
-    "readingTime": 8,
+    "wordCount": 740,
+    "readingTime": 4,
     "prev": {
       "num": "pre.0",
       "slug": "pre-0",
@@ -39,13 +39,43 @@
       "readingTime": 4
     },
     "next": {
+      "num": "pre.2",
+      "slug": "pre-2",
+      "title": "تمهيد",
+      "level": 2,
+      "bookNumber": 0,
+      "bookTitle": "المقدمة والمقدّمات",
+      "wordCount": 717,
+      "readingTime": 4
+    }
+  },
+  {
+    "num": "pre.2",
+    "slug": "pre-2",
+    "title": "تمهيد",
+    "level": 2,
+    "bookNumber": 0,
+    "bookTitle": "المقدمة والمقدّمات",
+    "wordCount": 717,
+    "readingTime": 4,
+    "prev": {
+      "num": "pre.1",
+      "slug": "pre-1",
+      "title": "\"تنويه\"",
+      "level": 2,
+      "bookNumber": 0,
+      "bookTitle": "المقدمة والمقدّمات",
+      "wordCount": 740,
+      "readingTime": 4
+    },
+    "next": {
       "num": "1.0",
       "slug": "1-0",
       "title": "بين يدي الباب الأول",
       "level": 2,
       "bookNumber": 1,
       "bookTitle": "الباب الأول: الله وأصل الوجود",
-      "wordCount": 137,
+      "wordCount": 146,
       "readingTime": 1
     }
   },
@@ -56,17 +86,17 @@
     "level": 2,
     "bookNumber": 1,
     "bookTitle": "الباب الأول: الله وأصل الوجود",
-    "wordCount": 137,
+    "wordCount": 146,
     "readingTime": 1,
     "prev": {
-      "num": "pre.1",
-      "slug": "pre-1",
-      "title": "\"تنويه\"",
+      "num": "pre.2",
+      "slug": "pre-2",
+      "title": "تمهيد",
       "level": 2,
       "bookNumber": 0,
       "bookTitle": "المقدمة والمقدّمات",
-      "wordCount": 1467,
-      "readingTime": 8
+      "wordCount": 717,
+      "readingTime": 4
     },
     "next": {
       "num": "1.1",
@@ -95,7 +125,7 @@
       "level": 2,
       "bookNumber": 1,
       "bookTitle": "الباب الأول: الله وأصل الوجود",
-      "wordCount": 137,
+      "wordCount": 146,
       "readingTime": 1
     },
     "next": {
@@ -2505,7 +2535,7 @@
       "level": 2,
       "bookNumber": 1,
       "bookTitle": "الباب الأول: الله وأصل الوجود",
-      "wordCount": 329,
+      "wordCount": 323,
       "readingTime": 2
     }
   },
@@ -2516,7 +2546,7 @@
     "level": 2,
     "bookNumber": 1,
     "bookTitle": "الباب الأول: الله وأصل الوجود",
-    "wordCount": 329,
+    "wordCount": 323,
     "readingTime": 2,
     "prev": {
       "num": "1.9.7",
@@ -2535,7 +2565,7 @@
       "level": 2,
       "bookNumber": 2,
       "bookTitle": "الباب الثاني: نظام الوجود ومقامات التدبير",
-      "wordCount": 166,
+      "wordCount": 172,
       "readingTime": 1
     }
   },
@@ -2546,7 +2576,7 @@
     "level": 2,
     "bookNumber": 2,
     "bookTitle": "الباب الثاني: نظام الوجود ومقامات التدبير",
-    "wordCount": 166,
+    "wordCount": 172,
     "readingTime": 1,
     "prev": {
       "num": "1.z",
@@ -2555,7 +2585,7 @@
       "level": 2,
       "bookNumber": 1,
       "bookTitle": "الباب الأول: الله وأصل الوجود",
-      "wordCount": 329,
+      "wordCount": 323,
       "readingTime": 2
     },
     "next": {
@@ -2585,7 +2615,7 @@
       "level": 2,
       "bookNumber": 2,
       "bookTitle": "الباب الثاني: نظام الوجود ومقامات التدبير",
-      "wordCount": 166,
+      "wordCount": 172,
       "readingTime": 1
     },
     "next": {
@@ -5625,7 +5655,7 @@
       "level": 2,
       "bookNumber": 2,
       "bookTitle": "الباب الثاني: نظام الوجود ومقامات التدبير",
-      "wordCount": 340,
+      "wordCount": 334,
       "readingTime": 2
     }
   },
@@ -5636,7 +5666,7 @@
     "level": 2,
     "bookNumber": 2,
     "bookTitle": "الباب الثاني: نظام الوجود ومقامات التدبير",
-    "wordCount": 340,
+    "wordCount": 334,
     "readingTime": 2,
     "prev": {
       "num": "2.10.5",
@@ -5655,7 +5685,7 @@
       "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 300,
+      "wordCount": 306,
       "readingTime": 2
     }
   },
@@ -5666,7 +5696,7 @@
     "level": 2,
     "bookNumber": 3,
     "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 300,
+    "wordCount": 306,
     "readingTime": 2,
     "prev": {
       "num": "2.z",
@@ -5675,7 +5705,7 @@
       "level": 2,
       "bookNumber": 2,
       "bookTitle": "الباب الثاني: نظام الوجود ومقامات التدبير",
-      "wordCount": 340,
+      "wordCount": 334,
       "readingTime": 2
     },
     "next": {
@@ -5705,7 +5735,7 @@
       "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 300,
+      "wordCount": 306,
       "readingTime": 2
     },
     "next": {
@@ -7185,8 +7215,8 @@
       "level": 4,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 885,
-      "readingTime": 5
+      "wordCount": 1544,
+      "readingTime": 9
     }
   },
   {
@@ -7196,8 +7226,8 @@
     "level": 4,
     "bookNumber": 3,
     "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 885,
-    "readingTime": 5,
+    "wordCount": 1544,
+    "readingTime": 9,
     "prev": {
       "num": "3.3.2.1",
       "slug": "3-3-2-1",
@@ -7207,96 +7237,6 @@
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
       "wordCount": 1128,
       "readingTime": 6
-    },
-    "next": {
-      "num": "3.4",
-      "slug": "3-4",
-      "title": "التَّعضيد لا التَّصديق",
-      "level": 2,
-      "bookNumber": 3,
-      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 119,
-      "readingTime": 1
-    }
-  },
-  {
-    "num": "3.4",
-    "slug": "3-4",
-    "title": "التَّعضيد لا التَّصديق",
-    "level": 2,
-    "bookNumber": 3,
-    "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 119,
-    "readingTime": 1,
-    "prev": {
-      "num": "3.3.2.2",
-      "slug": "3-3-2-2",
-      "title": "القاعدة المنهجية الكُبرى ـ صفة الآية صفة مَصدرها",
-      "level": 4,
-      "bookNumber": 3,
-      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 885,
-      "readingTime": 5
-    },
-    "next": {
-      "num": "3.5",
-      "slug": "3-5",
-      "title": "عَدم التَّشابُه البنيوي",
-      "level": 2,
-      "bookNumber": 3,
-      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 47,
-      "readingTime": 1
-    }
-  },
-  {
-    "num": "3.5",
-    "slug": "3-5",
-    "title": "عَدم التَّشابُه البنيوي",
-    "level": 2,
-    "bookNumber": 3,
-    "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 47,
-    "readingTime": 1,
-    "prev": {
-      "num": "3.4",
-      "slug": "3-4",
-      "title": "التَّعضيد لا التَّصديق",
-      "level": 2,
-      "bookNumber": 3,
-      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 119,
-      "readingTime": 1
-    },
-    "next": {
-      "num": "3.6",
-      "slug": "3-6",
-      "title": "النِّسبة الإلهية للتَّشريع كلّياً ومستَجَدّاً",
-      "level": 2,
-      "bookNumber": 3,
-      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 476,
-      "readingTime": 3
-    }
-  },
-  {
-    "num": "3.6",
-    "slug": "3-6",
-    "title": "النِّسبة الإلهية للتَّشريع كلّياً ومستَجَدّاً",
-    "level": 2,
-    "bookNumber": 3,
-    "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 476,
-    "readingTime": 3,
-    "prev": {
-      "num": "3.5",
-      "slug": "3-5",
-      "title": "عَدم التَّشابُه البنيوي",
-      "level": 2,
-      "bookNumber": 3,
-      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 47,
-      "readingTime": 1
     },
     "next": {
       "num": "3.3.2.3",
@@ -7319,14 +7259,14 @@
     "wordCount": 2171,
     "readingTime": 12,
     "prev": {
-      "num": "3.6",
-      "slug": "3-6",
-      "title": "النِّسبة الإلهية للتَّشريع كلّياً ومستَجَدّاً",
-      "level": 2,
+      "num": "3.3.2.2",
+      "slug": "3-3-2-2",
+      "title": "القاعدة المنهجية الكُبرى ـ صفة الآية صفة مَصدرها",
+      "level": 4,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 476,
-      "readingTime": 3
+      "wordCount": 1544,
+      "readingTime": 9
     },
     "next": {
       "num": "3.3.2.4",
@@ -7875,7 +7815,7 @@
       "level": 4,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 690,
+      "wordCount": 683,
       "readingTime": 4
     }
   },
@@ -7886,7 +7826,7 @@
     "level": 4,
     "bookNumber": 3,
     "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 690,
+    "wordCount": 683,
     "readingTime": 4,
     "prev": {
       "num": "3.3.3.9",
@@ -7897,6 +7837,36 @@
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
       "wordCount": 343,
       "readingTime": 2
+    },
+    "next": {
+      "num": "3.4",
+      "slug": "3-4",
+      "title": "مراتب الوعي: نظام الوعي في القرآن",
+      "level": 2,
+      "bookNumber": 3,
+      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+      "wordCount": 0,
+      "readingTime": 1
+    }
+  },
+  {
+    "num": "3.4",
+    "slug": "3-4",
+    "title": "مراتب الوعي: نظام الوعي في القرآن",
+    "level": 2,
+    "bookNumber": 3,
+    "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+    "wordCount": 0,
+    "readingTime": 1,
+    "prev": {
+      "num": "3.3.3.10",
+      "slug": "3-3-3-10",
+      "title": "المنظومة الجامعة للفُرقان ـ خاتمة الفصل",
+      "level": 4,
+      "bookNumber": 3,
+      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+      "wordCount": 683,
+      "readingTime": 4
     },
     "next": {
       "num": "3.4.1",
@@ -7919,14 +7889,14 @@
     "wordCount": 219,
     "readingTime": 1,
     "prev": {
-      "num": "3.3.3.10",
-      "slug": "3-3-3-10",
-      "title": "المنظومة الجامعة للفُرقان ـ خاتمة الفصل",
-      "level": 4,
+      "num": "3.4",
+      "slug": "3-4",
+      "title": "مراتب الوعي: نظام الوعي في القرآن",
+      "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 690,
-      "readingTime": 4
+      "wordCount": 0,
+      "readingTime": 1
     },
     "next": {
       "num": "3.4.2",
@@ -8145,7 +8115,7 @@
       "level": 3,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 128,
+      "wordCount": 117,
       "readingTime": 1
     }
   },
@@ -8156,7 +8126,7 @@
     "level": 3,
     "bookNumber": 3,
     "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 128,
+    "wordCount": 117,
     "readingTime": 1,
     "prev": {
       "num": "3.4.8",
@@ -8166,6 +8136,36 @@
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
       "wordCount": 103,
+      "readingTime": 1
+    },
+    "next": {
+      "num": "3.5",
+      "slug": "3-5",
+      "title": "هل آدم أبو البشرية؟ الخلق البشري والاستخلاف الآدمي في القرآن",
+      "level": 2,
+      "bookNumber": 3,
+      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+      "wordCount": 0,
+      "readingTime": 1
+    }
+  },
+  {
+    "num": "3.5",
+    "slug": "3-5",
+    "title": "هل آدم أبو البشرية؟ الخلق البشري والاستخلاف الآدمي في القرآن",
+    "level": 2,
+    "bookNumber": 3,
+    "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+    "wordCount": 0,
+    "readingTime": 1,
+    "prev": {
+      "num": "3.4.9",
+      "slug": "3-4-9",
+      "title": "الخاتمة ـ الوَعي القرآني، تَكامل لا تَقسيم",
+      "level": 3,
+      "bookNumber": 3,
+      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+      "wordCount": 117,
       "readingTime": 1
     },
     "next": {
@@ -8189,13 +8189,13 @@
     "wordCount": 677,
     "readingTime": 4,
     "prev": {
-      "num": "3.4.9",
-      "slug": "3-4-9",
-      "title": "الخاتمة ـ الوَعي القرآني، تَكامل لا تَقسيم",
-      "level": 3,
+      "num": "3.5",
+      "slug": "3-5",
+      "title": "هل آدم أبو البشرية؟ الخلق البشري والاستخلاف الآدمي في القرآن",
+      "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 128,
+      "wordCount": 0,
       "readingTime": 1
     },
     "next": {
@@ -8475,7 +8475,7 @@
       "level": 3,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 296,
+      "wordCount": 288,
       "readingTime": 2
     }
   },
@@ -8486,7 +8486,7 @@
     "level": 3,
     "bookNumber": 3,
     "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 296,
+    "wordCount": 288,
     "readingTime": 2,
     "prev": {
       "num": "3.5.10",
@@ -8497,6 +8497,36 @@
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
       "wordCount": 210,
       "readingTime": 1
+    },
+    "next": {
+      "num": "3.6",
+      "slug": "3-6",
+      "title": "آدم والاستخلاف: التأسيس المعرفي للإنسان في القرآن",
+      "level": 2,
+      "bookNumber": 3,
+      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+      "wordCount": 0,
+      "readingTime": 1
+    }
+  },
+  {
+    "num": "3.6",
+    "slug": "3-6",
+    "title": "آدم والاستخلاف: التأسيس المعرفي للإنسان في القرآن",
+    "level": 2,
+    "bookNumber": 3,
+    "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+    "wordCount": 0,
+    "readingTime": 1,
+    "prev": {
+      "num": "3.5.11",
+      "slug": "3-5-11",
+      "title": "الخلاصة: من الماء الدافق إلى الإنسان المستخلف",
+      "level": 3,
+      "bookNumber": 3,
+      "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
+      "wordCount": 288,
+      "readingTime": 2
     },
     "next": {
       "num": "3.6.1",
@@ -8519,14 +8549,14 @@
     "wordCount": 556,
     "readingTime": 3,
     "prev": {
-      "num": "3.5.11",
-      "slug": "3-5-11",
-      "title": "الخلاصة: من الماء الدافق إلى الإنسان المستخلف",
-      "level": 3,
+      "num": "3.6",
+      "slug": "3-6",
+      "title": "آدم والاستخلاف: التأسيس المعرفي للإنسان في القرآن",
+      "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 296,
-      "readingTime": 2
+      "wordCount": 0,
+      "readingTime": 1
     },
     "next": {
       "num": "3.6.2",
@@ -10455,7 +10485,7 @@
       "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 405,
+      "wordCount": 400,
       "readingTime": 2
     }
   },
@@ -10466,7 +10496,7 @@
     "level": 2,
     "bookNumber": 3,
     "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-    "wordCount": 405,
+    "wordCount": 400,
     "readingTime": 2,
     "prev": {
       "num": "3.10.9",
@@ -10485,7 +10515,7 @@
       "level": 2,
       "bookNumber": 4,
       "bookTitle": "الباب الرابع: ميزان الفعل الإنسانيّ",
-      "wordCount": 271,
+      "wordCount": 276,
       "readingTime": 2
     }
   },
@@ -10496,7 +10526,7 @@
     "level": 2,
     "bookNumber": 4,
     "bookTitle": "الباب الرابع: ميزان الفعل الإنسانيّ",
-    "wordCount": 271,
+    "wordCount": 276,
     "readingTime": 2,
     "prev": {
       "num": "3.z",
@@ -10505,7 +10535,7 @@
       "level": 2,
       "bookNumber": 3,
       "bookTitle": "الباب الثالث: الإنسان وموضعه من الوجود",
-      "wordCount": 405,
+      "wordCount": 400,
       "readingTime": 2
     },
     "next": {
@@ -10535,7 +10565,7 @@
       "level": 2,
       "bookNumber": 4,
       "bookTitle": "الباب الرابع: ميزان الفعل الإنسانيّ",
-      "wordCount": 271,
+      "wordCount": 276,
       "readingTime": 2
     },
     "next": {
@@ -12435,7 +12465,7 @@
       "level": 2,
       "bookNumber": 4,
       "bookTitle": "الباب الرابع: ميزان الفعل الإنسانيّ",
-      "wordCount": 457,
+      "wordCount": 452,
       "readingTime": 3
     }
   },
@@ -12446,7 +12476,7 @@
     "level": 2,
     "bookNumber": 4,
     "bookTitle": "الباب الرابع: ميزان الفعل الإنسانيّ",
-    "wordCount": 457,
+    "wordCount": 452,
     "readingTime": 3,
     "prev": {
       "num": "4.10.5",
@@ -12465,7 +12495,7 @@
       "level": 2,
       "bookNumber": 5,
       "bookTitle": "الباب الخامس: العمران الإنسانيّ والتشريع",
-      "wordCount": 308,
+      "wordCount": 313,
       "readingTime": 2
     }
   },
@@ -12476,7 +12506,7 @@
     "level": 2,
     "bookNumber": 5,
     "bookTitle": "الباب الخامس: العمران الإنسانيّ والتشريع",
-    "wordCount": 308,
+    "wordCount": 313,
     "readingTime": 2,
     "prev": {
       "num": "4.z",
@@ -12485,7 +12515,7 @@
       "level": 2,
       "bookNumber": 4,
       "bookTitle": "الباب الرابع: ميزان الفعل الإنسانيّ",
-      "wordCount": 457,
+      "wordCount": 452,
       "readingTime": 3
     },
     "next": {
@@ -12515,7 +12545,7 @@
       "level": 2,
       "bookNumber": 5,
       "bookTitle": "الباب الخامس: العمران الإنسانيّ والتشريع",
-      "wordCount": 308,
+      "wordCount": 313,
       "readingTime": 2
     },
     "next": {
@@ -19815,7 +19845,7 @@
       "level": 2,
       "bookNumber": 5,
       "bookTitle": "الباب الخامس: العمران الإنسانيّ والتشريع",
-      "wordCount": 348,
+      "wordCount": 344,
       "readingTime": 2
     }
   },
@@ -19826,7 +19856,7 @@
     "level": 2,
     "bookNumber": 5,
     "bookTitle": "الباب الخامس: العمران الإنسانيّ والتشريع",
-    "wordCount": 348,
+    "wordCount": 344,
     "readingTime": 2,
     "prev": {
       "num": "5.15.6",
@@ -19845,7 +19875,7 @@
       "level": 2,
       "bookNumber": 6,
       "bookTitle": "الباب السادس: المصير الإنسانيّ",
-      "wordCount": 276,
+      "wordCount": 280,
       "readingTime": 2
     }
   },
@@ -19856,7 +19886,7 @@
     "level": 2,
     "bookNumber": 6,
     "bookTitle": "الباب السادس: المصير الإنسانيّ",
-    "wordCount": 276,
+    "wordCount": 280,
     "readingTime": 2,
     "prev": {
       "num": "5.z",
@@ -19865,7 +19895,7 @@
       "level": 2,
       "bookNumber": 5,
       "bookTitle": "الباب الخامس: العمران الإنسانيّ والتشريع",
-      "wordCount": 348,
+      "wordCount": 344,
       "readingTime": 2
     },
     "next": {
@@ -19895,7 +19925,7 @@
       "level": 2,
       "bookNumber": 6,
       "bookTitle": "الباب السادس: المصير الإنسانيّ",
-      "wordCount": 276,
+      "wordCount": 280,
       "readingTime": 2
     },
     "next": {
@@ -20895,7 +20925,7 @@
       "level": 2,
       "bookNumber": 6,
       "bookTitle": "الباب السادس: المصير الإنسانيّ",
-      "wordCount": 527,
+      "wordCount": 521,
       "readingTime": 3
     }
   },
@@ -20906,7 +20936,7 @@
     "level": 2,
     "bookNumber": 6,
     "bookTitle": "الباب السادس: المصير الإنسانيّ",
-    "wordCount": 527,
+    "wordCount": 521,
     "readingTime": 3,
     "prev": {
       "num": "6.3.8",
@@ -20925,7 +20955,7 @@
       "level": 2,
       "bookNumber": 7,
       "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
-      "wordCount": 212,
+      "wordCount": 218,
       "readingTime": 1
     }
   },
@@ -20936,7 +20966,7 @@
     "level": 2,
     "bookNumber": 7,
     "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
-    "wordCount": 212,
+    "wordCount": 218,
     "readingTime": 1,
     "prev": {
       "num": "6.z",
@@ -20945,7 +20975,7 @@
       "level": 2,
       "bookNumber": 6,
       "bookTitle": "الباب السادس: المصير الإنسانيّ",
-      "wordCount": 527,
+      "wordCount": 521,
       "readingTime": 3
     },
     "next": {
@@ -20975,7 +21005,7 @@
       "level": 2,
       "bookNumber": 7,
       "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
-      "wordCount": 212,
+      "wordCount": 218,
       "readingTime": 1
     },
     "next": {
@@ -21405,7 +21435,7 @@
       "level": 2,
       "bookNumber": 7,
       "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
-      "wordCount": 281,
+      "wordCount": 279,
       "readingTime": 2
     }
   },
@@ -21416,7 +21446,7 @@
     "level": 2,
     "bookNumber": 7,
     "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
-    "wordCount": 281,
+    "wordCount": 279,
     "readingTime": 2,
     "prev": {
       "num": "7.15",
@@ -21427,6 +21457,36 @@
       "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
       "wordCount": 511,
       "readingTime": 3
+    },
+    "next": {
+      "num": "post.0",
+      "slug": "post-0",
+      "title": "خاتمة الكتاب",
+      "level": 2,
+      "bookNumber": 8,
+      "bookTitle": "خاتمة الكتاب",
+      "wordCount": 259,
+      "readingTime": 1
+    }
+  },
+  {
+    "num": "post.0",
+    "slug": "post-0",
+    "title": "خاتمة الكتاب",
+    "level": 2,
+    "bookNumber": 8,
+    "bookTitle": "خاتمة الكتاب",
+    "wordCount": 259,
+    "readingTime": 1,
+    "prev": {
+      "num": "7.z",
+      "slug": "7-z",
+      "title": "خاتمة الباب السابع",
+      "level": 2,
+      "bookNumber": 7,
+      "bookTitle": "الباب السابع: مفاتيح تدبر كتاب الله",
+      "wordCount": 279,
+      "readingTime": 2
     }
   }
 ]

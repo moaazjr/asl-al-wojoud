@@ -2,6 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { encodeArabicSearch } from "@/lib/arabic";
+import { indexTitles, rankResults } from "./titles";
 import type { SearchDoc } from "./types";
 
 type FlexIndex = {
@@ -11,6 +12,7 @@ type FlexIndex = {
 
 export function useSearchIndex() {
   const indexRef = useRef<FlexIndex | null>(null);
+  const titlesRef = useRef<ReturnType<typeof indexTitles> | null>(null);
   const docsRef = useRef<SearchDoc[] | null>(null);
   const [ready, setReady] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -23,6 +25,7 @@ export function useSearchIndex() {
       const res = await fetch("/search-docs.json");
       const docs: SearchDoc[] = await res.json();
       docsRef.current = docs;
+      titlesRef.current = indexTitles(docs);
       const index = new (FlexSearch as unknown as {
         Index: new (opts: Record<string, unknown>) => FlexIndex;
       }).Index({
@@ -56,7 +59,7 @@ export function useSearchIndex() {
         const doc = docsRef.current[id as number];
         if (doc) out.push(doc);
       }
-      return out.slice(0, limit);
+      return rankResults(titlesRef.current?.get(norm) ?? [], out, limit);
     },
     [],
   );

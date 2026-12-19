@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { isUnnumberedBookBoundary } from "@/lib/route";
 import { buildSearchRegex, extractSnippet } from "@/lib/arabic";
 import { useSearchIndex } from "./use-search";
 import type { SearchDoc } from "./types";
@@ -103,9 +104,11 @@ function ResultRow({
         >
           <Highlight text={doc.t} query={query} />
         </span>
-        <span className="ms-auto shrink-0 rounded bg-paper-deep px-1.5 py-0.5 font-kufi text-[0.65rem] text-ink-faint">
-          {doc.n}
-        </span>
+        {!isUnnumberedBookBoundary(doc.n) && (
+          <span className="ms-auto shrink-0 rounded bg-paper-deep px-1.5 py-0.5 font-kufi text-[0.65rem] text-ink-faint">
+            {doc.n}
+          </span>
+        )}
       </div>
       <div className="flex items-center gap-1.5 ps-6">
         <BookOpen className="h-3 w-3 shrink-0 text-ink-faint" />

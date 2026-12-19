@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Clock, FileText } from "lucide-react";
+import { isUnnumberedBookBoundary } from "@/lib/route";
+import { ArrowLeft, ArrowRight, Clock, FileText } from "lucide-react";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { PrevNextNav } from "@/components/content/prev-next-nav";
 import { CopyLinkButton } from "@/components/content/copy-link-button";
 import { ReadingProgress } from "@/components/layout/reading-progress";
 import { ChapterContent } from "@/components/content/chapter-content";
 import { ChapterJumpLink } from "@/components/content/chapter-jump-link";
 import { ChapterEndNavigationBox } from "@/components/content/chapter-end-navigation-box";
-import { ChapterIntroBanner } from "@/components/content/chapter-intro-banner";
+import { openingLength, readingDuration } from "@/lib/reading";
 import { ContentRenderer } from "@/components/content/content-renderer";
 import { CitationBox } from "@/components/content/citation-box";
 import { BookDownloadCta } from "@/components/analytics/book-download-cta";
@@ -72,6 +73,9 @@ export default async function ChapterPage({
 
   const showBookNavigation = bookNumber === 6 && chapter === "6-1";
   const isTruthChapter = bookNumber === 2 && chapter === "2-2";
+  const count = openingLength(chapterData.num);
+  const opening = chapterData.blocks.slice(0, count).map((block) => block.text);
+  const readerBlocks = chapterData.blocks.slice(count);
 
   const jsonLd = chapterJsonLd({
     path: `/${chapterData.bookNumber}/${chapterData.slug}`,
@@ -103,9 +107,18 @@ export default async function ChapterPage({
         data-chapter-title={chapterData.title}
         className="group relative mb-8 scroll-mt-24 border-b border-line pb-6"
       >
-        <span className="mb-3 inline-block rounded-md bg-accent-soft px-2.5 py-1 font-kufi text-xs font-semibold text-accent">
-          {chapterData.num}
-        </span>
+        {opening.length > 0 && (
+          <div className="mb-8 space-y-3 border-b border-line pb-6 text-center">
+            {opening.map((line, i) => (
+              <p key={i} className={i === opening.length - 1 ? "font-amiri text-3xl font-bold text-ink sm:text-4xl" : i === opening.length - 2 ? "font-kufi text-sm font-semibold text-accent" : "font-amiri text-2xl text-ink"}>{line}</p>
+            ))}
+          </div>
+        )}
+        {!isUnnumberedBookBoundary(chapterData.num) && (
+          <span className="mb-3 inline-block rounded-md bg-accent-soft px-2.5 py-1 font-kufi text-xs font-semibold text-accent">
+            {chapterData.num}
+          </span>
+        )}
         <div className="flex items-start gap-2">
           <h1 className="flex-1 font-amiri text-3xl font-bold leading-snug text-ink sm:text-4xl">
             {chapterData.title}
@@ -120,24 +133,24 @@ export default async function ChapterPage({
         <div className="mt-4 flex flex-wrap items-center gap-4 font-kufi text-xs text-ink-faint">
           <span className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5" />
-            {chapterData.readingTime} دقائق قراءة
+            مدة القراءة: {readingDuration(chapterData.readingTime)}
           </span>
           <span className="flex items-center gap-1.5">
             <FileText className="h-3.5 w-3.5" />~{chapterData.wordCount} كلمة
           </span>
-          <span className="flex items-center gap-1.5">
-            {chapterData.sections.length} مبحثاً في هذا الفصل
-          </span>
+          {!isUnnumberedBookBoundary(chapterData.num) && (
+            <span className="flex items-center gap-1.5">
+              {chapterData.sections.length} مبحثاً في هذا الفصل
+            </span>
+          )}
         </div>
       </header>
 
-      <BookDownloadCta />
+      {!showBookNavigation && <BookDownloadCta />}
 
-      {showBookNavigation && <ChapterIntroBanner />}
-
-      {chapterData.blocks.length > 0 && (
+      {readerBlocks.length > 0 && (
         <div className="mt-6">
-          <ContentRenderer blocks={chapterData.blocks} />
+          <ContentRenderer blocks={readerBlocks} />
         </div>
       )}
       <ChapterContent
@@ -166,6 +179,33 @@ export default async function ChapterPage({
         />
       )}
 
+      {(prev || next) && (
+        <nav aria-label="الانتقال بين الفصول" className="mt-8 space-y-3 border-t border-line pt-5">
+          {next && (
+            <Link
+              href={`/${next.bookNumber}/${next.slug}`}
+              className="group flex items-center justify-between gap-4 rounded-xl border border-accent-bright bg-accent-soft/50 p-5 transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <div className="space-y-2">
+                <p className="font-kufi text-sm font-semibold text-accent">متابعة القراءة</p>
+                <p className="font-kufi text-xs text-ink-soft">{next.bookTitle}</p>
+                <p className="font-amiri text-2xl font-bold text-ink">{next.title}</p>
+              </div>
+              <ArrowLeft aria-hidden="true" className="h-6 w-6 shrink-0 text-accent" />
+            </Link>
+          )}
+          {prev && (
+            <Link
+              href={`/${prev.bookNumber}/${prev.slug}`}
+              className="inline-flex items-center gap-2 rounded-md p-2 font-kufi text-xs text-ink-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
+            >
+              <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              الفصل السابق: {prev.title}
+            </Link>
+          )}
+        </nav>
+      )}
+
       {showBookNavigation && <ChapterEndNavigationBox />}
 
       <div className="mt-10">
@@ -190,8 +230,6 @@ export default async function ChapterPage({
           <FullBookDownloadButton />
         </div>
       </section>
-
-      <PrevNextNav prev={prev} next={next} />
 
       <FloatingCommentButton sectionId={`${bab}/${chapter}`} />
     </>

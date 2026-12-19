@@ -1,17 +1,19 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import type { TocSection } from "@/types/content";
-import { sectionRoute } from "@/lib/route";
+import { isUnnumberedBookBoundary, sectionRoute } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
 export function SectionList({
   sections,
   bookNumber,
   anchor = false,
+  complete = false,
 }: {
   sections: TocSection[];
   bookNumber: number;
   anchor?: boolean;
+  complete?: boolean;
 }) {
   return (
     <ul className="divide-y divide-line-soft">
@@ -24,9 +26,11 @@ export function SectionList({
                 anchor && "scroll-mt-24 md:scroll-mt-28",
               )}
             >
-            <span className="mt-0.5 shrink-0 font-kufi text-xs font-semibold text-accent-bright">
-              {section.num}
-            </span>
+            {!isUnnumberedBookBoundary(section.num) && (
+              <span className="mt-0.5 shrink-0 font-kufi text-xs font-semibold text-accent-bright">
+                {section.num}
+              </span>
+            )}
             <div className="min-w-0 flex-1">
               <span className="block font-kufi text-base font-medium text-ink transition-colors group-hover:text-accent">
                 {section.title}
@@ -44,7 +48,11 @@ export function SectionList({
             </div>
             <ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-ink-faint opacity-0 transition-opacity group-hover:opacity-100" />
           </Link>
-          {section.children.length > 0 && (
+          {section.children.length > 0 && (complete ? (
+            <div className="ps-4 sm:ps-7">
+              <SectionList sections={section.children} bookNumber={bookNumber} complete />
+            </div>
+          ) : (
             <ul className="divide-y divide-line-soft/60 ps-7">
               {section.children.slice(0, 8).map((child) => (
                 <li key={child.num}>
@@ -72,7 +80,7 @@ export function SectionList({
                 </li>
               )}
             </ul>
-          )}
+          ))}
         </li>
       ))}
     </ul>

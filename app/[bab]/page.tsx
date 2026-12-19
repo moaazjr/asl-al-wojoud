@@ -6,14 +6,14 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { SectionList } from "@/components/content/section-list";
 import { Button } from "@/components/ui/button";
 import { BookDownloadCta } from "@/components/analytics/book-download-cta";
-import { getBook } from "@/lib/content";
+import { getBook, getToc } from "@/lib/content";
 import { ogImages, twitterShare } from "@/lib/share-image";
 import { siteConfig } from "@/data/site";
 import { breadcrumbJsonLd, serializeJsonLd } from "@/lib/jsonld";
 import { ChapterListTracker } from "./chapter-tracker";
 
 export function generateStaticParams() {
-  return Array.from({ length: 7 }, (_, i) => ({ bab: String(i + 1) }));
+  return getToc().map((book) => ({ bab: String(book.number) }));
 }
 
 export async function generateMetadata({
@@ -65,9 +65,11 @@ export default async function ChapterPage({
 
       <header className="mb-10 border-b border-line pb-8">
         <div className="mb-4 flex items-center gap-3">
-          <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-accent font-kufi text-2xl font-bold text-paper">
-            {book.titleArabic}
-          </span>
+          {book.titleArabic && (
+            <span className="flex h-14 w-14 items-center justify-center rounded-xl bg-accent font-kufi text-2xl font-bold text-paper">
+              {book.titleArabic}
+            </span>
+          )}
           <span className="font-kufi text-sm text-ink-faint">
             {book.sectionCount} مبحثاً
           </span>

@@ -23,7 +23,7 @@ export default function IndexPage() {
           الفهرس العام
         </h1>
         <p className="mx-auto mt-4 max-w-xl leading-loose text-ink-soft">
-          الأبواب السبعة بكلّ فصولها ومباحثها. انقر أيّ بابٍ لتصفّح مباحثه، أو
+          المقدمة والتمهيد والأبواب السبعة بكلّ فصولها ومباحثها وخاتمة الكتاب. انقر أيّ عنوانٍ لتصفّحه، أو
           استخدم البحث في القائمة الجانبية للوصول السريع.
         </p>
       </header>
@@ -31,16 +31,20 @@ export default function IndexPage() {
       <div className="space-y-10">
         {books.map((book) => (
           <section key={book.number}>
+            {book.sections[0]?.num !== "post.0" && (
             <div className="mb-4 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent font-kufi text-lg font-bold text-paper">
-                {book.titleArabic}
-              </span>
+              {book.titleArabic && (
+                <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-accent font-kufi text-lg font-bold text-paper">
+                  {book.titleArabic}
+                </span>
+              )}
               <h2 className="font-amiri text-2xl font-bold text-ink">
                 {book.titleOnly}
               </h2>
             </div>
+            )}
             <div className="rounded-xl border border-line bg-card px-5">
-              <SectionList sections={book.sections} bookNumber={book.number} />
+              <SectionList sections={book.sections} bookNumber={book.number} complete />
             </div>
           </section>
         ))}

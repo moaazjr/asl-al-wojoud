@@ -24,7 +24,7 @@ export const siteConfig = {
   aboutPath: "/author",
   datePublished: "2026-08-09",
   pages: 656,
-  bookWords: 335216,
+  bookWords: 335463,
   doi: "https://doi.org/10.5281/zenodo.21855463",
   url: siteUrl,
   seoTitle: "أصل الوجود — قراءة منهجية للقرآن الكريم من داخله",
@@ -53,6 +53,6 @@ export const siteConfig = {
 
 export const readingStats = {
   books: 7,
-  sections: 715,
-  words: 335216,
+  sections: 717,
+  words: 335463,
 };

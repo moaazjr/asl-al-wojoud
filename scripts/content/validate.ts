@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import FlexSearchModule from "flexsearch";
 import { encodeArabicSearch, normalizeArabic } from "../../lib/arabic";
 import { sectionHash, type LastmodMap } from "../../lib/content-lastmod";
-import { countWords, generateContent, serializeContent } from "../parse-docx";
+import { BACK_MATTER_BOOK, countWords, generateContent, serializeContent } from "../parse-docx";
 import {
   DOCX_REL,
   ROOT,
@@ -26,7 +26,7 @@ const warn = (m: string) => warnings.push(m);
 const lf = (s: string) => s.replace(/\r\n/g, "\n");
 
 const CONTENT_FILES = [
-  ...Array.from({ length: 8 }, (_, n) => `data/generated/book-${n}.json`),
+  ...Array.from({ length: BACK_MATTER_BOOK + 1 }, (_, n) => `data/generated/book-${n}.json`),
   "data/generated/toc.json",
   "data/generated/index.json",
   "data/generated/lastmod.json",
@@ -106,7 +106,7 @@ const searchDocs = JSON.parse(readFileSync(resolve(ROOT, "public/search-docs.jso
 const nums = sections.map((s) => s.num);
 if (new Set(nums).size !== nums.length) err("duplicate section numbers");
 if (new Set(sections.map((s) => s.slug)).size !== sections.length) err("duplicate section slugs");
-if ([...tocNums].sort().join() !== [...nums].sort().join()) err("toc.json and book-*.json list different sections");
+if (tocNums.join() !== nums.join()) err("toc.json and book-*.json differ in order or sections");
 if (index.map((x) => x.num).join() !== nums.join()) err("index.json order or sections differ from book-*.json");
 if (searchDocs.map((d) => d.n).join() !== nums.join()) err("search-docs.json sections differ from book-*.json");
 
@@ -156,13 +156,45 @@ for (const d of searchDocs) {
 }
 const totalWords = sections.reduce((a, s) => a + s.wordCount, 0);
 
-step("Subject index links point at existing sections");
-const subjects = JSON.parse(readFileSync(resolve(ROOT, "فهرس_الموضوعات.json"), "utf8")) as { num?: string }[];
+step("Subject index titles, order and links match existing sections");
+const subjects = JSON.parse(readFileSync(resolve(ROOT, "فهرس_الموضوعات.json"), "utf8")) as {
+  num?: string;
+  title?: string;
+  level?: number;
+  link?: string;
+}[];
+const subjectNumbers = new Set<string>();
+let previousSubjectPosition = -1;
 for (const e of subjects) {
-  if (e.num && !numSet.has(e.num)) {
+  if (!e.num) continue;
+  const section = byNum.get(e.num);
+  if (!section) {
     err(`فهرس_الموضوعات.json: entry ${e.num} has no matching section`);
+    continue;
   }
+  if (subjectNumbers.has(e.num)) err(`فهرس_الموضوعات.json: duplicate entry ${e.num}`);
+  subjectNumbers.add(e.num);
+  const position = nums.indexOf(e.num);
+  if (position <= previousSubjectPosition) err(`فهرس_الموضوعات.json: entry ${e.num} is out of order`);
+  previousSubjectPosition = position;
+  if (e.level !== section.level) err(`فهرس_الموضوعات.json: level for ${e.num} differs from source`);
+  if (e.title !== section.title) err(`فهرس_الموضوعات.json: title for ${e.num} differs from source`);
+  const parts = e.num.split(".");
+  const chapter = parts.slice(0, 2).join("-");
+  const path = `/${parts[0]}/${chapter}`;
+  const anchors = parts.length > 2
+    ? [`${path}#${section.slug}`, `${path}#toc-${section.slug}`]
+    : [path];
+  if (!e.link || !anchors.includes(e.link)) err(`فهرس_الموضوعات.json: invalid destination for ${e.num}`);
 }
+
+step("Book boundary sections and navigation");
+const prelude = byNum.get("pre.2");
+const conclusion = byNum.get("post.0");
+if (!prelude || prelude.title !== "تمهيد" || prelude.bookNumber !== 0 || !prelude.blocks.length ||
+    nums.indexOf("pre.2") !== nums.indexOf("pre.1") + 1) err("missing or misplaced book prelude");
+if (!conclusion || conclusion.title !== "خاتمة الكتاب" || conclusion.bookNumber !== BACK_MATTER_BOOK ||
+    !conclusion.blocks.length || nums.at(-1) !== "post.0") err("missing or misplaced book conclusion");
 
 step("Quran quotation brackets");
 for (const s of sections) {
@@ -187,7 +219,11 @@ if (baseRef) {
     const removed = base.map((s) => s.num).filter((n) => !numSet.has(n));
     if (added.length || removed.length) {
       const msg = `sections added: [${added.join(", ")}], removed: [${removed.join(", ")}]`;
-      if (flags["allow-structure"]) warn(msg);
+      const restoredBookBoundaries = removed.length === 0 && added.length === 2
+        && added.includes("pre.2") && added.includes("post.0")
+        && byNum.get("pre.2")?.title === "تمهيد"
+        && byNum.get("post.0")?.title === "خاتمة الكتاب";
+      if (restoredBookBoundaries || flags["allow-structure"]) warn(msg);
       else err(`${msg} (pass --allow-structure if this is intended)`);
     }
 

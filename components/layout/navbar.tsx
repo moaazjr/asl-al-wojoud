@@ -3,11 +3,10 @@ import { BookOpen } from "lucide-react";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SearchTrigger } from "@/components/search-trigger";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { OnThisPageSheet } from "@/components/content/on-this-page-sheet";
 import { AboutProjectDropdown } from "@/components/layout/about-project-dropdown";
 import { AuthMenu } from "@/features/auth/components/auth-menu";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
-import { getNavOutline, getNavTree } from "@/lib/content";
+import { getNavTree } from "@/lib/content";
 import { siteConfig } from "@/data/site";
 
 const navLinks = [
@@ -20,7 +19,6 @@ const navLinks = [
 
 export async function Navbar() {
   const books = getNavTree();
-  const outline = getNavOutline();
   return (
     <header className="sticky top-0 z-40 w-full border-b border-line/70 bg-paper/90 backdrop-blur-md supports-[backdrop-filter]:bg-paper/80">
       <div className="mx-auto grid h-16 max-w-[1400px] grid-cols-[auto_1fr_auto] items-center gap-2 px-4 sm:px-6">
@@ -62,7 +60,6 @@ export async function Navbar() {
           <NotificationBell />
           <ThemeToggle />
           <AuthMenu />
-          <OnThisPageSheet books={outline} />
         </div>
       </div>
     </header>

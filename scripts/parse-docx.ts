@@ -1,3 +1,4 @@
+import { openingLength, readingMinutes } from "../lib/reading";
 import AdmZip from "adm-zip";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -14,6 +15,7 @@ export const DOCX_PATH = resolve(
   "أصل الوجود — النسخة المحسنة.docx",
 );
 export const BOOK_COUNT = 7;
+export const BACK_MATTER_BOOK = BOOK_COUNT + 1;
 
 const BOOK_ORDINALS: Record<string, number> = {
   "الأول": 1, "الثاني": 2, "الثالث": 3,
@@ -23,6 +25,7 @@ const BOOK_ORDINALS: Record<string, number> = {
 export interface Para {
   text: string;
   headingStyle: boolean;
+  paragraphStyle?: string;
   listItem: boolean;
   numId?: string;
 }
@@ -63,11 +66,12 @@ export function parseParagraphs(xml: string): Para[] {
       const rStyleAb = /<w:rStyle\s+w:val="ab"/.test(pxml);
       const bigFont = /<w:sz\s+w:val="(2[89]|3\d|4\d)"/.test(pxml);
       const headingStyle = bold || rStyleAb || bigFont;
+      const paragraphStyle = pxml.match(/<w:pStyle\s+w:val="([^"]+)"/)?.[1];
       const listItem = /<w:numPr>/.test(pxml);
       let numId: string | undefined;
       const numIdMatch = pxml.match(/<w:numId\s+w:val="([^"]+)"/);
       if (numIdMatch) numId = numIdMatch[1];
-      return { text: paragraphText(pxml), headingStyle, listItem, numId };
+      return { text: paragraphText(pxml), headingStyle, paragraphStyle, listItem, numId };
     })
     .filter((p) => p.text.length > 0);
 }
@@ -190,11 +194,12 @@ export function generateContent(
   let contentEndIdx = contentParas.length;
   for (let i = contentParas.length - 1; i >= 0; i--) {
     const t = contentParas[i].text.trim();
-    if (t === "خاتمة الكتاب" && !t.includes("\t")) {
-      contentEndIdx = i + 1;
+    if (t === "فهرس الموضوعات" && contentParas[i].paragraphStyle === "1") {
+      contentEndIdx = i;
       break;
     }
   }
+  if (contentEndIdx === contentParas.length) throw new Error("Missing Word subject-index boundary");
   const paras = contentParas.slice(0, contentEndIdx);
   log(`Content paragraphs: ${paras.length}`);
 
@@ -231,6 +236,13 @@ export function generateContent(
 
   const headingByIndex = new Map<number, { num: string; title: string }>();
   const seenHeading = new Set<string>();
+  const explicitHeadings = new Set<string>();
+  const explicitHeadingStyles = new Set(["2", "3", "4"]);
+  for (const para of paras) {
+    if (!explicitHeadingStyles.has(para.paragraphStyle ?? "")) continue;
+    const match = para.text.trim().match(numRe);
+    if (match) explicitHeadings.add(match[1]);
+  }
 
   const specialSections: {
     idx: number;
@@ -311,6 +323,22 @@ export function generateContent(
       continue;
     }
 
+    if (t === "تمهيد" && currentBookNum === 0 && paras[i].paragraphStyle === "1") {
+      if (!seenHeading.has("pre.2")) {
+        seenHeading.add("pre.2");
+        headingByIndex.set(i, { num: "pre.2", title: t });
+      }
+      continue;
+    }
+
+    if (t === "خاتمة الكتاب" && paras[i].paragraphStyle === "1") {
+      if (!seenHeading.has("post.0")) {
+        seenHeading.add("post.0");
+        headingByIndex.set(i, { num: "post.0", title: t });
+      }
+      continue;
+    }
+
     const m = t.match(numRe);
     if (m) {
       const num = m[1];
@@ -318,6 +346,7 @@ export function generateContent(
       const bookNumber = parseInt(num.split(".")[0], 10);
       if (bookNumber < 1 || bookNumber > BOOK_COUNT) continue;
       if (currentBookNum > 0 && bookNumber !== currentBookNum) continue;
+      if (explicitHeadings.has(num) && !explicitHeadingStyles.has(paras[i].paragraphStyle ?? "")) continue;
       if (seenHeading.has(num)) continue;
       seenHeading.add(num);
       if (bookNumber > currentBookNum) currentBookNum = bookNumber;
@@ -347,15 +376,31 @@ export function generateContent(
     if (currentNum) contentByNum.get(currentNum)!.push(paras[i]);
   }
 
+  for (let book = 1; book <= BOOK_COUNT; book++) {
+    const num = `${book}.0`;
+    const previous = contentByNum.get(book === 1 ? "pre.2" : `${book - 1}.z`);
+    const opening = contentByNum.get(num);
+    const count = openingLength(num);
+    const tail = previous?.slice(-count);
+    if (!previous || !opening || !tail || tail.length !== count ||
+        tail.slice(-2).map((p) => p.text).join(": ") !== bookTitleMap.get(book) ||
+        (book === 1 && tail[0].text !== "بسم الله الرحمن الرحيم")) {
+      throw new Error(`Unexpected opening before ${num}; check the Word source`);
+    }
+    opening.unshift(...previous.splice(-count));
+  }
+
   const allNodes: TocNode[] = headings.map((h) => {
-    const level = h.num === "pre.0" || h.num === "pre.1"
+    const level = h.num.startsWith("pre.") || h.num === "post.0"
       ? 2
       : h.num.endsWith(".z") || h.num.endsWith(".0")
         ? 2
         : h.num.split(".").length;
     const bookNumber = h.num.startsWith("pre.")
       ? 0
-      : parseInt(h.num.split(".")[0], 10);
+      : h.num === "post.0"
+        ? BACK_MATTER_BOOK
+        : parseInt(h.num.split(".")[0], 10);
     return {
       num: h.num,
       slug: h.num.replace(/\./g, "-"),
@@ -368,11 +413,13 @@ export function generateContent(
 
   const preNodes = allNodes.filter((n) => n.bookNumber === 0);
   const booksOut = [];
-  for (let n = 0; n <= BOOK_COUNT; n++) {
+  for (let n = 0; n <= BACK_MATTER_BOOK; n++) {
     const fullTitle =
       n === 0
         ? "المقدمة والمقدّمات"
-        : bookTitleMap.get(n)!;
+        : n === BACK_MATTER_BOOK
+          ? "خاتمة الكتاب"
+          : bookTitleMap.get(n)!;
     const titleOnly =
       n === 0
         ? "المقدمة والمقدّمات"
@@ -383,7 +430,7 @@ export function generateContent(
       slug: String(n),
       title: fullTitle,
       titleOnly,
-      titleArabic: n === 0 ? "" : arabicBookDigits[n],
+      titleArabic: n === 0 || n === BACK_MATTER_BOOK ? "" : arabicBookDigits[n],
       sections: buildTree(nodes),
       sectionCount: nodes.length,
     });
@@ -404,13 +451,13 @@ export function generateContent(
   const allSections: { slug: string; title: string; desc?: string; blocks: unknown }[] = [];
   const bookFiles: unknown[][] = [];
 
-  for (let n = 0; n <= BOOK_COUNT; n++) {
+  for (let n = 0; n <= BACK_MATTER_BOOK; n++) {
     const nodes = allNodes.filter((x) => x.bookNumber === n);
     const sectionsOut = nodes.map((node) => {
       const body = contentByNum.get(node.num) ?? [];
       const blocks = buildBlocks(body);
       const wordCount = countWords(blocks);
-      const readingTime = Math.max(1, Math.round(wordCount / 180));
+      const readingTime = readingMinutes(wordCount);
       return { ...node, blocks, wordCount, readingTime };
     });
     bookFiles.push(sectionsOut);
@@ -445,7 +492,7 @@ export function generateContent(
     c: string;
   }[] = [];
   let searchIdx = 0;
-  for (let n = 0; n <= BOOK_COUNT; n++) {
+  for (let n = 0; n <= BACK_MATTER_BOOK; n++) {
     const nodes = allNodes.filter((x) => x.bookNumber === n);
     for (const node of nodes) {
       const body = contentByNum.get(node.num) ?? [];

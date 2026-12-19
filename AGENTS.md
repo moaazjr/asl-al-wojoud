@@ -12,7 +12,7 @@ Key Next.js 16 changes already verified for this project:
 
 # Project: أصل الوجود (Asl Al-Wujud)
 
-An Arabic, right-to-left reading site for the book «أصل الوجود» by منذر الصبّاغ: 7 books (أبواب) plus front matter, 715 sections (مباحث), about 334,000 words. Production: https://asl-al-wojoud.io, deployed by Coolify from the `main` branch of https://github.com/moaazjr/asl-al-wojoud.
+An Arabic, right-to-left reading site for the book «أصل الوجود» by منذر الصبّاغ: 7 books (أبواب) plus front and back matter, 717 reading units (the previous 715 IDs plus the unnumbered prelude and conclusion), about 335,000 words. Production: https://asl-al-wojoud.io, deployed by Coolify from the `main` branch of https://github.com/moaazjr/asl-al-wojoud.
 
 Most work in this repository is **scientific revision of the book text**, requested by the author. Treat the author's text as authoritative: apply it exactly, change nothing else, and never publish.
 
@@ -40,7 +40,7 @@ There is no unit-test suite. "Tests" for this project are `npm run content:valid
 - `source/أصل الوجود — النسخة المحسنة.docx` — **the single source of truth for the book text.** Every other `source/*` file is an archive and is not read by anything.
 - `scripts/parse-docx.ts` — turns the DOCX into the site's content files (`npm run parse`).
 - `scripts/content/` — `show.ts`, `search.ts`, `edit.ts`, `validate.ts` and their shared `lib.ts`.
-- `data/generated/` — generated, never edited by hand: `toc.json` (tree), `book-0.json` … `book-7.json` (sections with their blocks), `index.json` (flat list with word counts and prev/next), `lastmod.json` (per-section content hash and date for the sitemap).
+- `data/generated/` — generated, never edited by hand: `toc.json` (tree), `book-0.json` … `book-8.json` (sections with their blocks), `index.json` (flat list with word counts and prev/next), `lastmod.json` (per-section content hash and date for the sitemap).
 - `public/search-docs.json` — generated search corpus loaded by the site's FlexSearch index.
 - `فهرس_الموضوعات.json` — the subject index (`/subject-index`), maintained by hand; its `num` fields must point at existing sections.
 - `app/` — Next.js routes and API routes; `lib/content.ts` reads the generated JSON (server-only) and computes the site statistics (books, sections, words) at runtime.
@@ -52,9 +52,9 @@ There is no unit-test suite. "Tests" for this project are `npm run content:valid
 `scripts/parse-docx.ts` reads `word/document.xml` paragraph by paragraph (empty paragraphs are ignored):
 
 1. Everything up to the last table-of-contents line (a line containing a tab and starting with a number) is skipped.
-2. Content ends at the line «خاتمة الكتاب» or «التعريف بالنشر».
-3. **A paragraph whose text starts with a number such as `5.9.2` (optionally followed by `-`, `–`, `—` or `:`) becomes a section heading.** The rest of the line is the section title. Formatting (bold, size, style) plays no part. The first occurrence of a number wins; later repeats are ignored.
-4. Special headings: «بين يدي الباب …» → section `N.0`; «خاتمة الباب …» → `N.z`; «مقدمة الكتاب» → `pre.0`; «تنويه» → `pre.1`. «الباب الأول» … «الباب السابع» set the current book and give its title (with the following line).
+2. Content ends immediately before the Heading 1 paragraph «فهرس الموضوعات». The preceding «خاتمة الكتاب» and all its paragraphs belong to the book body.
+3. **A paragraph whose text starts with a number such as `5.9.2` (optionally followed by `-`, `–`, `—` or `:`) becomes a section heading.** The rest of the line is the section title. If the same number has a genuine Word Heading 2, 3 or 4 paragraph in the body, that heading takes precedence over ordinary numbered paragraphs. Otherwise the first occurrence wins; later repeats are ignored.
+4. Special headings: «بين يدي الباب …» → section `N.0`; «خاتمة الباب …» → `N.z`; «مقدمة الكتاب» → `pre.0`; «تنويه» → `pre.1`; top-level Heading 1 «تمهيد» → `pre.2` in group 0; Heading 1 «خاتمة الكتاب» → `post.0` in internal back-matter group 8 (not an eighth باب). The two restored headings are shown without their internal identifiers in the general index, reader, sidebar and search results. «الباب الأول» … «الباب السابع» set the current book and give its title (with the following line).
 5. Every other paragraph belongs to the current section as a block:
    - `list` — consecutive Word list paragraphs (numbered if they carry a numbering id).
    - `callout` — a paragraph containing a citation like `[البقرة: 133]`; the site shows it as a Quran callout.
@@ -74,7 +74,7 @@ Word or PDF files are **not** generated. The downloadable PDF is a separate file
 
 - Numbers are hierarchical (`5`, `5.9`, `5.9.2`); siblings run 1, 2, 3 … without gaps or repeats (`N.0` intros start at 0).
 - A section's parent must exist; sections appear in numeric order.
-- New sections are created only by adding a numbered heading paragraph, and only on the author's request.
+- New numbered sections are created only by adding a numbered heading paragraph, and only on the author's request. The author approved restoring the two existing unnumbered book boundaries above without renumbering; no other structural additions are authorized by that exception.
 
 ## Arabic text rules
 
