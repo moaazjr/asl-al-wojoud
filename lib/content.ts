@@ -131,7 +131,7 @@ export function getAdjacent(bookNumber: number, slug: string) {
 export const FRONT_MATTER_BOOK = 0;
 
 export function getBabs() {
-  return getToc().filter((b) => b.number !== FRONT_MATTER_BOOK);
+  return getToc().filter((b) => b.number !== FRONT_MATTER_BOOK && b.number <= 7);
 }
 
 export function getStats() {

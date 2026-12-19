@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Search, X } from "lucide-react";
 import type { NavBook, NavNode } from "@/lib/content";
-import { sectionRoute } from "@/lib/route";
+import { isUnnumberedBookBoundary, sectionRoute } from "@/lib/route";
 import { cn } from "@/lib/utils";
 
 function useActiveRoute() {
@@ -292,6 +292,19 @@ function BookGroup({
   onNavigate?: () => void;
 }) {
   const isActiveBook = active.book === book.number;
+  const conclusion = book.children.find((node) => node.num === "post.0");
+  if (conclusion) {
+    return (
+      <Link
+        href={sectionRoute(book.number, conclusion.num, conclusion.slug)}
+        onClick={onNavigate}
+        aria-current={isActiveBook && active.slug === conclusion.slug ? "page" : undefined}
+        className="block rounded-md py-1.5 font-kufi text-sm font-semibold text-ink hover:text-accent"
+      >
+        {conclusion.title}
+      </Link>
+    );
+  }
 
   return (
     <div>
@@ -306,9 +319,11 @@ function BookGroup({
             : "font-semibold text-ink hover:text-accent",
         )}
       >
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-accent/12 font-kufi text-xs font-bold text-accent">
-          {book.titleArabic}
-        </span>
+        {book.titleArabic && (
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-accent/12 font-kufi text-xs font-bold text-accent">
+            {book.titleArabic}
+          </span>
+        )}
 
         <span className="leading-tight">{book.titleOnly}</span>
       </Link>
@@ -332,9 +347,11 @@ function BookGroup({
                       : "text-ink-soft hover:text-ink",
                   )}
                 >
-                  <span className="shrink-0 font-kufi text-[0.62rem] text-accent-bright/80">
-                    {node.num}
-                  </span>
+                  {!isUnnumberedBookBoundary(node.num) && (
+                    <span className="shrink-0 font-kufi text-[0.62rem] text-accent-bright/80">
+                      {node.num}
+                    </span>
+                  )}
 
                   <span className="truncate">{node.title}</span>
                 </Link>

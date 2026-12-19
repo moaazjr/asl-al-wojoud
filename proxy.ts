@@ -15,6 +15,15 @@ function isDuplicateHost(host: string): boolean {
 
 export function proxy(request: NextRequest) {
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
+  if (
+    process.env.VERCEL_ENV === "preview" &&
+    host.toLowerCase().split(":")[0].endsWith(".vercel.app")
+  ) {
+    const res = NextResponse.next();
+    res.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+    return res;
+  }
+
   if (!isDuplicateHost(host)) return NextResponse.next();
 
   const { pathname, search } = request.nextUrl;

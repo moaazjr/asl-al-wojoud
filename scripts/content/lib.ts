@@ -2,7 +2,7 @@ import AdmZip from "adm-zip";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { BOOK_COUNT, DOCX_PATH, findTocEnd, paragraphText } from "../parse-docx";
+import { DOCX_PATH, findTocEnd, paragraphText } from "../parse-docx";
 
 export const ROOT = resolve(import.meta.dirname, "..", "..");
 export const DOCX_REL = "source/أصل الوجود — النسخة المحسنة.docx";
@@ -53,8 +53,8 @@ export function gitRefExists(ref: string): boolean {
 
 export function loadSections(ref?: string): Section[] {
   const out: Section[] = [];
-  for (let n = 0; n <= BOOK_COUNT; n++) {
-    out.push(...(JSON.parse(readRepoFile(bookFile(n), ref)) as Section[]));
+  for (const book of loadToc(ref)) {
+    out.push(...(JSON.parse(readRepoFile(bookFile(book.number), ref)) as Section[]));
   }
   return out;
 }

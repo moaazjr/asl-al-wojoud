@@ -21,9 +21,17 @@
         "level": 2,
         "bookNumber": 0,
         "children": []
+      },
+      {
+        "num": "pre.2",
+        "slug": "pre-2",
+        "title": "تمهيد",
+        "level": 2,
+        "bookNumber": 0,
+        "children": []
       }
     ],
-    "sectionCount": 2
+    "sectionCount": 3
   },
   {
     "number": 1,
@@ -2156,7 +2164,7 @@
       {
         "num": "3.4",
         "slug": "3-4",
-        "title": "التَّعضيد لا التَّصديق",
+        "title": "مراتب الوعي: نظام الوعي في القرآن",
         "level": 2,
         "bookNumber": 3,
         "children": [
@@ -2237,7 +2245,7 @@
       {
         "num": "3.5",
         "slug": "3-5",
-        "title": "عَدم التَّشابُه البنيوي",
+        "title": "هل آدم أبو البشرية؟ الخلق البشري والاستخلاف الآدمي في القرآن",
         "level": 2,
         "bookNumber": 3,
         "children": [
@@ -2334,7 +2342,7 @@
       {
         "num": "3.6",
         "slug": "3-6",
-        "title": "النِّسبة الإلهية للتَّشريع كلّياً ومستَجَدّاً",
+        "title": "آدم والاستخلاف: التأسيس المعرفي للإنسان في القرآن",
         "level": 2,
         "bookNumber": 3,
         "children": [
@@ -5884,5 +5892,23 @@
       }
     ],
     "sectionCount": 17
+  },
+  {
+    "number": 8,
+    "slug": "8",
+    "title": "خاتمة الكتاب",
+    "titleOnly": "خاتمة الكتاب",
+    "titleArabic": "",
+    "sections": [
+      {
+        "num": "post.0",
+        "slug": "post-0",
+        "title": "خاتمة الكتاب",
+        "level": 2,
+        "bookNumber": 8,
+        "children": []
+      }
+    ],
+    "sectionCount": 1
   }
 ]
