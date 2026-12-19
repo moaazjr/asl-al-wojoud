@@ -4,7 +4,6 @@ import { isUnnumberedBookBoundary } from "@/lib/route";
 import { ArrowLeft, ArrowRight, Clock, FileText } from "lucide-react";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { PrevNextNav } from "@/components/content/prev-next-nav";
 import { CopyLinkButton } from "@/components/content/copy-link-button";
 import { ReadingProgress } from "@/components/layout/reading-progress";
 import { ChapterContent } from "@/components/content/chapter-content";
@@ -74,17 +73,33 @@ export default async function ChapterPage({
 
   const showBookNavigation = bookNumber === 6 && chapter === "6-1";
   const isTruthChapter = bookNumber === 2 && chapter === "2-2";
-  const isNavigationSample = chapterData.num === "pre.2" || chapterData.num === "1.0";
-  const sampleOpening = ["بسم الله الرحمن الرحيم", "الباب الأول", "الله وأصل الوجود"];
-  const sourceOpening = isNavigationSample
-    ? getChapter(0, "pre-2")?.blocks.slice(-sampleOpening.length)
-    : undefined;
-  const hasSampleOpening =
-    sourceOpening !== undefined && sourceOpening.length === sampleOpening.length &&
-    sourceOpening.every((block, index) => block.type === "paragraph" && block.text === sampleOpening[index]);
-  const readerBlocks = chapterData.num === "pre.2" && hasSampleOpening
-    ? chapterData.blocks.slice(0, -sampleOpening.length)
-    : chapterData.blocks;
+  const openings = [
+    ["بسم الله الرحمن الرحيم", "الباب الأول", "الله وأصل الوجود"],
+    ["الباب الثاني", "نظام الوجود ومقامات التدبير"],
+    ["الباب الثالث", "الإنسان وموضعه من الوجود"],
+    ["الباب الرابع", "ميزان الفعل الإنسانيّ"],
+    ["الباب الخامس", "العمران الإنسانيّ والتشريع"],
+    ["الباب السادس", "المصير الإنسانيّ"],
+    ["الباب السابع", "مفاتيح تدبر كتاب الله"],
+  ];
+  function openingFrom(previousBook: number): string[] {
+    const expected = openings[previousBook];
+    if (!expected) return [];
+    const source = getChapter(previousBook, previousBook === 0 ? "pre-2" : `${previousBook}-z`);
+    const target = getChapter(previousBook + 1, `${previousBook + 1}-0`);
+    const tail = source?.blocks.slice(-expected.length);
+    return target && tail?.length === expected.length &&
+      tail.every((block, i) => block.type === "paragraph" && block.text === expected[i])
+      ? expected : [];
+  }
+  const opening = chapterData.num === `${bookNumber}.0` && bookNumber >= 1 && bookNumber <= 7
+    ? openingFrom(bookNumber - 1) : [];
+  const outgoing = chapterData.num === "pre.2" || (bookNumber >= 1 && bookNumber <= 6 && chapterData.num === `${bookNumber}.z`)
+    ? openingFrom(bookNumber) : [];
+  const readerBlocks = outgoing.length ? chapterData.blocks.slice(0, -outgoing.length) : chapterData.blocks;
+  const openingWords = (lines: string[]) => lines.reduce((sum, line) => sum + line.trim().split(/\s+/).length, 0);
+  const readerWords = chapterData.wordCount + openingWords(opening) - openingWords(outgoing);
+  const readerMinutes = Math.max(1, Math.round(readerWords / 180));
 
   const jsonLd = chapterJsonLd({
     path: `/${chapterData.bookNumber}/${chapterData.slug}`,
@@ -92,7 +107,7 @@ export default async function ChapterPage({
     description: chapterData.desc ?? getChapterExcerpt(chapterData),
     bookTitle: book?.titleOnly ?? `الباب ${bookNumber}`,
     bookPath: `/${bookNumber}`,
-    wordCount: chapterData.wordCount,
+    wordCount: readerWords,
   });
 
   return (
@@ -116,11 +131,11 @@ export default async function ChapterPage({
         data-chapter-title={chapterData.title}
         className="group relative mb-8 scroll-mt-24 border-b border-line pb-6"
       >
-        {chapterData.num === "1.0" && hasSampleOpening && (
+        {opening.length > 0 && (
           <div className="mb-8 space-y-3 border-b border-line pb-6 text-center">
-            <p className="font-amiri text-2xl text-ink">{sampleOpening[0]}</p>
-            <p className="font-kufi text-sm font-semibold text-accent">{sampleOpening[1]}</p>
-            <p className="font-amiri text-3xl font-bold text-ink sm:text-4xl">{sampleOpening[2]}</p>
+            {opening.map((line, i) => (
+              <p key={i} className={i === opening.length - 1 ? "font-amiri text-3xl font-bold text-ink sm:text-4xl" : i === opening.length - 2 ? "font-kufi text-sm font-semibold text-accent" : "font-amiri text-2xl text-ink"}>{line}</p>
+            ))}
           </div>
         )}
         {!isUnnumberedBookBoundary(chapterData.num) && (
@@ -142,10 +157,10 @@ export default async function ChapterPage({
         <div className="mt-4 flex flex-wrap items-center gap-4 font-kufi text-xs text-ink-faint">
           <span className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5" />
-            {chapterData.readingTime} دقائق قراءة
+            {readerMinutes} دقائق قراءة
           </span>
           <span className="flex items-center gap-1.5">
-            <FileText className="h-3.5 w-3.5" />~{chapterData.wordCount} كلمة
+            <FileText className="h-3.5 w-3.5" />~{readerWords} كلمة
           </span>
           {!isUnnumberedBookBoundary(chapterData.num) && (
             <span className="flex items-center gap-1.5">
@@ -192,7 +207,7 @@ export default async function ChapterPage({
 
       {showBookNavigation && <ChapterEndNavigationBox />}
 
-      {isNavigationSample && (
+      {(prev || next) && (
         <nav aria-label="الانتقال بين الفصول" className="mt-8 space-y-3 border-t border-line pt-5">
           {next && (
             <Link
@@ -241,8 +256,6 @@ export default async function ChapterPage({
           <FullBookDownloadButton />
         </div>
       </section>
-
-      {!isNavigationSample && <PrevNextNav prev={prev} next={next} />}
 
       <FloatingCommentButton sectionId={`${bab}/${chapter}`} />
     </>
