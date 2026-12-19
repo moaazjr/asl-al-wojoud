@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import FlexSearchModule from "flexsearch";
-import { normalizeArabic } from "../../lib/arabic";
+import { encodeArabicSearch, normalizeArabic } from "../../lib/arabic";
 import { sectionHash, type LastmodMap } from "../../lib/content-lastmod";
 import { countWords, generateContent, serializeContent } from "../parse-docx";
 import {
@@ -298,7 +298,7 @@ if (baseRef) {
         Index: new (o: Record<string, unknown>) => { add(i: number, t: string): void; search(q: string, l: number): number[] };
       };
       const idx = new FlexSearch.Index({
-        encode: (str: unknown) => (typeof str === "string" ? normalizeArabic(str).split(/\s+/).filter((t) => t.length > 1) : []),
+        encode: encodeArabicSearch,
         tokenize: "forward",
         resolution: 9,
         fastUpdate: false,
@@ -309,8 +309,22 @@ if (baseRef) {
         const words = normalizeArabic(t).replace(/[^\p{L}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 3);
         const query = words.slice(0, 5).join(" ");
         if (!query) continue;
-        const hits = idx.search(query, 50).map((i) => searchDocs[i]?.n);
-        if (!hits.includes(num)) err(`${num}: new paragraph is not found by the site search (query: ${query})`);
+        const limit = 50;
+        const hits = idx.search(query, limit).map((i) => searchDocs[i]?.n);
+        if (hits.includes(num)) continue;
+        const queryTokens = encodeArabicSearch(query);
+        const matchingSections = searchDocs.filter((d) => {
+          const tokens = encodeArabicSearch(`${d.t} ${d.c}`);
+          return queryTokens.every((q) => tokens.some((token) => token.startsWith(q)));
+        }).length;
+        if (matchingSections > limit) {
+          const allHits = idx.search(query, searchDocs.length).map((i) => searchDocs[i]?.n);
+          if (allHits.includes(num)) {
+            console.log(`  ${num}: broad search query found with full result limit (${matchingSections} matching sections; query: ${query})`);
+            continue;
+          }
+        }
+        err(`${num}: new paragraph is not found by the site search (query: ${query})`);
       }
     }
 

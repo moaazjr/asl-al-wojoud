@@ -13,6 +13,12 @@ export function normalizeArabic(text: string): string {
     .trim();
 }
 
+export function encodeArabicSearch(text: unknown): string[] {
+  if (typeof text !== "string") return [];
+  return (normalizeArabic(text).match(/[\p{L}\p{N}]+/gu) ?? [])
+    .filter((token) => token.length > 1);
+}
+
 const VARIANT_MAP: Record<string, string> = {
   "\u0627": "[\u0627\u0623\u0625\u0622]",
   "\u064A": "[\u064A\u0649]",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { normalizeArabic } from "@/lib/arabic";
+import { encodeArabicSearch } from "@/lib/arabic";
 import type { SearchDoc } from "./types";
 
 type FlexIndex = {
@@ -26,12 +26,7 @@ export function useSearchIndex() {
       const index = new (FlexSearch as unknown as {
         Index: new (opts: Record<string, unknown>) => FlexIndex;
       }).Index({
-        encode: (str: unknown) => {
-          if (typeof str !== "string") return [];
-          return normalizeArabic(str)
-            .split(/\s+/)
-            .filter((t) => t.length > 1);
-        },
+        encode: encodeArabicSearch,
         tokenize: "forward",
         resolution: 9,
         fastUpdate: false,
@@ -50,7 +45,7 @@ export function useSearchIndex() {
   const search = useCallback(
     (query: string, limit = 10): SearchDoc[] => {
       if (!indexRef.current || !docsRef.current) return [];
-      const norm = normalizeArabic(query).trim();
+      const norm = encodeArabicSearch(query).join(" ");
       if (!norm) return [];
       const raw = indexRef.current.search(norm, limit);
       const ids = Array.isArray(raw[0])
