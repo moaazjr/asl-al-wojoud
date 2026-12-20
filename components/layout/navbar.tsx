@@ -8,14 +8,7 @@ import { AuthMenu } from "@/features/auth/components/auth-menu";
 import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { getNavTree } from "@/lib/content";
 import { siteConfig } from "@/data/site";
-
-const navLinks = [
-  { label: "الرئيسية", href: "/" },
-  { label: "الفهرس", href: "/toc" },
-  { label: "فهرس الموضوعات", href: "/subject-index" },
-  { label: "التواصل", href: "/contact" },
-  { label: "التحميل والاستشهاد", href: "/cite" },
-] as const;
+import { navLinks } from "./navigation-links";
 
 export async function Navbar() {
   const books = getNavTree();
@@ -28,11 +21,11 @@ export async function Navbar() {
             href="/"
             className="group flex items-center gap-2.5 rounded-lg px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-card text-accent transition-colors group-hover:border-accent/50">
+            <span className="flex h-9 w-9 items-center max-[420px]:hidden justify-center rounded-lg border border-line bg-card text-accent transition-colors group-hover:border-accent/50">
               <BookOpen className="h-[1.15rem] w-[1.15rem]" />
             </span>
             <span className="flex flex-col leading-none">
-              <span className="font-amiri text-xl font-bold text-ink">
+              <span className="font-amiri whitespace-nowrap text-xl font-bold text-ink">
                 {siteConfig.shortName}
               </span>
               <span className="hidden font-kufi text-[0.7rem] text-ink-faint sm:block">
@@ -42,7 +35,7 @@ export async function Navbar() {
           </Link>
         </div>
 
-        <nav className="hidden items-center justify-center gap-1 md:flex" aria-label="التنقل الرئيسي">
+        <nav className="hidden items-center justify-center gap-1 xl:flex" aria-label="التنقل الرئيسي">
           {navLinks.map((link) => (
             <Link
               key={link.href}

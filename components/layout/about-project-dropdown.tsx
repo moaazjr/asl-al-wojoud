@@ -4,18 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-const mainLinks = [
-  { label: "المنهج – أربع قواعد", href: "/method" },
-  { label: "فكرة المشروع وأسبابه", href: "/about-project" },
-  { label: "كيف تقرأ هذا الكتاب", href: "/how-to-read" },
-] as const;
-
-const secondaryLinks = [
-  { label: "عن المؤلّف", href: "/author" },
-  { label: "حدود هذا المشروع", href: "/limits" },
-  { label: "التحميل والاستشهاد", href: "/cite" },
-] as const;
+import { mainLinks, secondaryLinks } from "./navigation-links";
 
 export function AboutProjectDropdown() {
   const [open, setOpen] = React.useState(false);
@@ -47,7 +36,9 @@ export function AboutProjectDropdown() {
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <button
         ref={triggerRef}
         type="button"
@@ -74,7 +65,7 @@ export function AboutProjectDropdown() {
       <div
         role="menu"
         className={cn(
-          "absolute start-0 top-full z-50 mt-2 w-[min(520px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-line bg-card shadow-lift",
+          "absolute end-0 top-full z-50 mt-2 w-[min(520px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-line bg-card shadow-lift",
           "transition-all duration-200",
           open
             ? "visible translate-y-0 opacity-100"

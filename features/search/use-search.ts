@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { encodeArabicSearch } from "@/lib/arabic";
-import { indexTitles, rankResults } from "./titles";
+import { indexTitles, rankResults, sectionNumber } from "./titles";
 import type { SearchDoc } from "./types";
 
 type FlexIndex = {
@@ -48,6 +48,10 @@ export function useSearchIndex() {
   const search = useCallback(
     (query: string, limit = 10): SearchDoc[] => {
       if (!indexRef.current || !docsRef.current) return [];
+      const number = sectionNumber(query);
+      if (number) {
+        return docsRef.current.filter(doc => doc.n === number).slice(0, limit);
+      }
       const norm = encodeArabicSearch(query).join(" ");
       if (!norm) return [];
       const raw = indexRef.current.search(norm, limit);

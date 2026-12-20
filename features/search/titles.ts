@@ -23,3 +23,10 @@ export function indexTitles(docs: SearchDoc[]) {
 export function rankResults(exact: SearchDoc[], hits: SearchDoc[], limit: number) {
   return [...new Set([...exact, ...hits])].slice(0, limit);
 }
+
+export function sectionNumber(query: string): string | undefined {
+  const number = query.trim()
+    .replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) & 15))
+    .replace(/\s*[.٫]\s*/g, ".");
+  return /^\d+(?:\.\d+)+$/.test(number) ? number : undefined;
+}

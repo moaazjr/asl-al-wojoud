@@ -12,7 +12,6 @@ import { ChapterEndNavigationBox } from "@/components/content/chapter-end-naviga
 import { openingLength, readingDuration } from "@/lib/reading";
 import { ContentRenderer } from "@/components/content/content-renderer";
 import { CitationBox } from "@/components/content/citation-box";
-import { BookDownloadCta } from "@/components/analytics/book-download-cta";
 import { FullBookDownloadButton } from "@/components/analytics/full-book-download-button";
 import { SectionComments } from "@/features/discussions/components/section-comments";
 import { FloatingCommentButton } from "@/features/comments/components/floating-comment-button";
@@ -146,8 +145,6 @@ export default async function ChapterPage({
         </div>
       </header>
 
-      {!showBookNavigation && <BookDownloadCta />}
-
       {readerBlocks.length > 0 && (
         <div className="mt-6">
           <ContentRenderer blocks={readerBlocks} />
@@ -171,34 +168,34 @@ export default async function ChapterPage({
       />
 
       {(prev || next) && (
-        <nav aria-label="الانتقال بين الفصول" dir="rtl" className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch rounded-lg border border-line bg-accent-soft/20 p-1 sm:p-2">
+        <nav aria-label="الانتقال بين الفصول" dir="rtl" className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch rounded-lg border border-line bg-accent-soft/20 p-1 sm:px-2">
           {prev ? (
             <Link
               href={`/${prev.bookNumber}/${prev.slug}`}
               rel="prev"
-              className="flex min-w-0 items-center gap-1 rounded-md px-1 py-2 transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
+              className="grid grid-cols-[auto_auto] min-w-0 content-center items-center justify-center gap-x-1 gap-y-1 rounded-md px-1 py-1.5 sm:flex transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
             >
-              <ArrowRight aria-hidden="true" className="h-7 w-7 shrink-0 text-accent sm:h-8 sm:w-8" />
-              <div className="min-w-0 flex-1 text-center">
-                <p className="font-kufi text-xs font-medium text-accent">الصفحة السابقة</p>
-                <p className="mt-1 break-words font-amiri text-sm leading-snug text-ink sm:text-base">{prev.title}</p>
+              <ArrowRight aria-hidden="true" className="row-start-1 h-4 w-4 shrink-0 text-accent sm:h-7 sm:w-7" />
+              <div className="contents min-w-0 flex-1 text-center sm:block">
+                <p className="row-start-1 font-kufi text-[11px] font-medium text-accent sm:text-xs">الصفحة السابقة</p>
+                <p className="col-span-2 row-start-2 text-center font-amiri text-sm leading-snug text-ink [overflow-wrap:anywhere] sm:mt-1 sm:text-base">{prev.title}</p>
               </div>
             </Link>
           ) : <span />}
-          <div className="flex items-center justify-center border-x border-line px-2 text-center sm:px-4">
-            <p className="font-amiri text-lg font-bold text-accent sm:text-[22px]">تابع القراءة</p>
+          <div className="flex items-center justify-center border-x border-line px-1 text-center sm:px-4">
+            <p className="max-w-12 font-amiri text-lg font-bold leading-tight text-accent sm:max-w-none sm:text-[22px]">تابع القراءة</p>
           </div>
           {next ? (
             <Link
               href={`/${next.bookNumber}/${next.slug}`}
               rel="next"
-              className="flex min-w-0 items-center gap-1 rounded-md px-1 py-2 transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
+              className="grid grid-cols-[auto_auto] min-w-0 content-center items-center justify-center gap-x-1 gap-y-1 rounded-md px-1 py-1.5 sm:flex transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
             >
-              <div className="min-w-0 flex-1 text-center">
-                <p className="font-kufi text-xs font-medium text-accent">الصفحة التالية</p>
-                <p className="mt-1 break-words font-amiri text-sm leading-snug text-ink sm:text-base">{next.title}</p>
+              <div className="contents min-w-0 flex-1 text-center sm:block">
+                <p className="row-start-1 font-kufi text-[11px] font-medium text-accent sm:text-xs">الصفحة التالية</p>
+                <p className="col-span-2 row-start-2 text-center font-amiri text-sm leading-snug text-ink [overflow-wrap:anywhere] sm:mt-1 sm:text-base">{next.title}</p>
               </div>
-              <ArrowLeft aria-hidden="true" className="h-7 w-7 shrink-0 text-accent sm:h-8 sm:w-8" />
+              <ArrowLeft aria-hidden="true" className="col-start-2 row-start-1 h-4 w-4 shrink-0 text-accent sm:h-7 sm:w-7" />
             </Link>
           ) : <span />}
         </nav>
