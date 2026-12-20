@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
+import { mainLinks, navLinks, secondaryLinks } from "./navigation-links";
 import { Menu } from "lucide-react";
 import {
   Sheet,
@@ -34,6 +36,23 @@ export function MobileNav({ books }: { books: NavBook[] }) {
           </SheetTitle>
         </SheetHeader>
 
+        <nav aria-label="روابط المنصة" className="max-h-[45dvh] overflow-y-auto border-b border-line px-3 py-2 font-kufi text-xs xl:hidden">
+          <div className="flex flex-wrap">
+            {navLinks.map(link => (
+              <Link key={link.href} href={link.href} onClick={close} className="rounded-lg p-2 hover:bg-paper-deep">
+                {link.label}
+              </Link>
+            ))}
+          </div>
+          <details>
+            <summary className="cursor-pointer p-2 text-accent">عن المشروع</summary>
+            {[...mainLinks, ...secondaryLinks].map(link => (
+              <Link key={link.href} href={link.href} onClick={close} className="block rounded-lg px-4 py-2 hover:bg-paper-deep">
+                {link.label}
+              </Link>
+            ))}
+          </details>
+        </nav>
         <div className="min-h-0 flex-1 overflow-hidden">
           <SidebarContent books={books} onNavigate={close} />
         </div>

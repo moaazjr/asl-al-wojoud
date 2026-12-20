@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { indexTitles, rankResults } from "../../features/search/titles";
+import { indexTitles, rankResults, sectionNumber } from "../../features/search/titles";
 import type { SearchDoc } from "../../features/search/types";
 import { encodeArabicSearch } from "../../lib/arabic";
 import { getAdjacentChapters, getBabs, getBookSections, getStats, getToc } from "../../lib/content";
@@ -45,4 +45,14 @@ test("round once for the whole book and use Arabic minute forms", () => {
   assert.equal(stats.readingTimeMinutes, Math.round(stats.words / 180));
   assert.deepEqual([1, 2, 3, 10, 11].map(readingDuration),
     ["دقيقة واحدة", "دقيقتان", "3 دقائق", "10 دقائق", "11 دقيقة"]);
+});
+
+test("dotted section numbers support both Arabic digit sets without matching text", () => {
+  for (const q of ["1.2.5", "١.٢.٥", "۱٫۲٫۵", " ١ . 2 . ٥ "]) {
+    assert.equal(sectionNumber(q), "1.2.5");
+  }
+  assert.equal(sectionNumber("٥.٩.٢"), "5.9.2");
+  for (const q of ["1.2.", "1..2", "5", "المبحث 1.2.5", "خاتمة الكتاب"]) {
+    assert.equal(sectionNumber(q), undefined);
+  }
 });

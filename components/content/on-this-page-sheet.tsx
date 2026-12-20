@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ListTree, ChevronLeft } from "lucide-react";
+import { ListTree } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -9,7 +9,6 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import type { OutlineBook } from "@/lib/content";
-import { cn } from "@/lib/utils";
 import { OnThisPageNav, useOnThisPage } from "./on-this-page";
 
 export function OnThisPageSheet({ books }: { books: OutlineBook[] }) {
@@ -24,14 +23,9 @@ export function OnThisPageSheet({ books }: { books: OutlineBook[] }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="فتح قائمة محتويات الصفحة"
-        className="fixed left-2 top-1/2 z-50 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-card text-ink-soft shadow-lift transition-colors hover:text-accent lg:hidden"
+        className="fixed bottom-6 left-20 z-30 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-accent shadow-lift transition-colors hover:text-accent lg:hidden"
       >
-        <ChevronLeft
-          className={cn(
-            "h-5 w-5 transition-transform duration-200",
-            open && "rotate-180",
-          )}
-        />
+        <ListTree className="h-5 w-5" aria-hidden="true" />
       </button>
 
       <Sheet open={open} onOpenChange={setOpen}>

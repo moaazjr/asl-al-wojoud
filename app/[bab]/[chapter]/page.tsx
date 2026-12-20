@@ -12,7 +12,6 @@ import { ChapterEndNavigationBox } from "@/components/content/chapter-end-naviga
 import { openingLength, readingDuration } from "@/lib/reading";
 import { ContentRenderer } from "@/components/content/content-renderer";
 import { CitationBox } from "@/components/content/citation-box";
-import { BookDownloadCta } from "@/components/analytics/book-download-cta";
 import { FullBookDownloadButton } from "@/components/analytics/full-book-download-button";
 import { SectionComments } from "@/features/discussions/components/section-comments";
 import { FloatingCommentButton } from "@/features/comments/components/floating-comment-button";
@@ -146,8 +145,6 @@ export default async function ChapterPage({
         </div>
       </header>
 
-      {!showBookNavigation && <BookDownloadCta />}
-
       {readerBlocks.length > 0 && (
         <div className="mt-6">
           <ContentRenderer blocks={readerBlocks} />
@@ -170,6 +167,40 @@ export default async function ChapterPage({
         }
       />
 
+      {(prev || next) && (
+        <nav aria-label="الانتقال بين الفصول" dir="rtl" className="mt-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch rounded-lg border border-line bg-accent-soft/20 p-1 sm:px-2">
+          {prev ? (
+            <Link
+              href={`/${prev.bookNumber}/${prev.slug}`}
+              rel="prev"
+              className="grid grid-cols-[auto_auto] min-w-0 content-center items-center justify-center gap-x-1 gap-y-1 rounded-md px-1 py-1.5 sm:flex transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
+            >
+              <ArrowRight aria-hidden="true" className="row-start-1 h-4 w-4 shrink-0 text-accent sm:h-7 sm:w-7" />
+              <div className="contents min-w-0 flex-1 text-center sm:block">
+                <p className="row-start-1 font-kufi text-[11px] font-medium text-accent sm:text-xs">الصفحة السابقة</p>
+                <p className="col-span-2 row-start-2 text-center font-amiri text-sm leading-snug text-ink [overflow-wrap:anywhere] sm:mt-1 sm:text-base">{prev.title}</p>
+              </div>
+            </Link>
+          ) : <span />}
+          <div className="flex items-center justify-center border-x border-line px-1 text-center sm:px-4">
+            <p className="max-w-12 font-amiri text-lg font-bold leading-tight text-accent sm:max-w-none sm:text-[22px]">تابع القراءة</p>
+          </div>
+          {next ? (
+            <Link
+              href={`/${next.bookNumber}/${next.slug}`}
+              rel="next"
+              className="grid grid-cols-[auto_auto] min-w-0 content-center items-center justify-center gap-x-1 gap-y-1 rounded-md px-1 py-1.5 sm:flex transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
+            >
+              <div className="contents min-w-0 flex-1 text-center sm:block">
+                <p className="row-start-1 font-kufi text-[11px] font-medium text-accent sm:text-xs">الصفحة التالية</p>
+                <p className="col-span-2 row-start-2 text-center font-amiri text-sm leading-snug text-ink [overflow-wrap:anywhere] sm:mt-1 sm:text-base">{next.title}</p>
+              </div>
+              <ArrowLeft aria-hidden="true" className="col-start-2 row-start-1 h-4 w-4 shrink-0 text-accent sm:h-7 sm:w-7" />
+            </Link>
+          ) : <span />}
+        </nav>
+      )}
+
       {isTruthChapter && (
         <ChapterJumpLink
           href="#2-2-8"
@@ -177,33 +208,6 @@ export default async function ChapterPage({
           quote="والله خلقكم وما تعملون"
           className="mb-0 mt-10"
         />
-      )}
-
-      {(prev || next) && (
-        <nav aria-label="الانتقال بين الفصول" className="mt-8 space-y-3 border-t border-line pt-5">
-          {next && (
-            <Link
-              href={`/${next.bookNumber}/${next.slug}`}
-              className="group flex items-center justify-between gap-4 rounded-xl border border-accent-bright bg-accent-soft/50 p-5 transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-            >
-              <div className="space-y-2">
-                <p className="font-kufi text-sm font-semibold text-accent">متابعة القراءة</p>
-                <p className="font-kufi text-xs text-ink-soft">{next.bookTitle}</p>
-                <p className="font-amiri text-2xl font-bold text-ink">{next.title}</p>
-              </div>
-              <ArrowLeft aria-hidden="true" className="h-6 w-6 shrink-0 text-accent" />
-            </Link>
-          )}
-          {prev && (
-            <Link
-              href={`/${prev.bookNumber}/${prev.slug}`}
-              className="inline-flex items-center gap-2 rounded-md p-2 font-kufi text-xs text-ink-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              الفصل السابق: {prev.title}
-            </Link>
-          )}
-        </nav>
       )}
 
       {showBookNavigation && <ChapterEndNavigationBox />}
