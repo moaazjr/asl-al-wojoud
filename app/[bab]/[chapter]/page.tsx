@@ -170,6 +170,40 @@ export default async function ChapterPage({
         }
       />
 
+      {(prev || next) && (
+        <nav aria-label="الانتقال بين الفصول" dir="rtl" className="mt-6 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch rounded-lg border border-line bg-accent-soft/20 p-1 sm:p-2">
+          {prev ? (
+            <Link
+              href={`/${prev.bookNumber}/${prev.slug}`}
+              rel="prev"
+              className="flex min-w-0 items-center gap-1 rounded-md px-1 py-2 transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
+            >
+              <ArrowRight aria-hidden="true" className="h-7 w-7 shrink-0 text-accent sm:h-8 sm:w-8" />
+              <div className="min-w-0 flex-1 text-center">
+                <p className="font-kufi text-xs font-medium text-accent">الصفحة السابقة</p>
+                <p className="mt-1 break-words font-amiri text-sm leading-snug text-ink sm:text-base">{prev.title}</p>
+              </div>
+            </Link>
+          ) : <span />}
+          <div className="flex items-center justify-center border-x border-line px-2 text-center sm:px-4">
+            <p className="font-amiri text-lg font-bold text-accent sm:text-[22px]">تابع القراءة</p>
+          </div>
+          {next ? (
+            <Link
+              href={`/${next.bookNumber}/${next.slug}`}
+              rel="next"
+              className="flex min-w-0 items-center gap-1 rounded-md px-1 py-2 transition-colors hover:bg-accent-soft/50 focus-visible:outline-2 focus-visible:outline-accent sm:gap-2 sm:px-2"
+            >
+              <div className="min-w-0 flex-1 text-center">
+                <p className="font-kufi text-xs font-medium text-accent">الصفحة التالية</p>
+                <p className="mt-1 break-words font-amiri text-sm leading-snug text-ink sm:text-base">{next.title}</p>
+              </div>
+              <ArrowLeft aria-hidden="true" className="h-7 w-7 shrink-0 text-accent sm:h-8 sm:w-8" />
+            </Link>
+          ) : <span />}
+        </nav>
+      )}
+
       {isTruthChapter && (
         <ChapterJumpLink
           href="#2-2-8"
@@ -177,33 +211,6 @@ export default async function ChapterPage({
           quote="والله خلقكم وما تعملون"
           className="mb-0 mt-10"
         />
-      )}
-
-      {(prev || next) && (
-        <nav aria-label="الانتقال بين الفصول" className="mt-8 space-y-3 border-t border-line pt-5">
-          {next && (
-            <Link
-              href={`/${next.bookNumber}/${next.slug}`}
-              className={bookNumber === 1 && chapter === "1-0" ? "group flex items-center justify-between gap-4 rounded-md px-1 py-3 transition-colors hover:bg-accent-soft/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" : "group flex items-center justify-between gap-4 rounded-xl border border-accent-bright bg-accent-soft/50 p-5 transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"}
-            >
-              <div className="space-y-2">
-                <p className={bookNumber === 1 && chapter === "1-0" ? "font-kufi text-xs text-accent" : "font-kufi text-sm font-semibold text-accent"}>متابعة القراءة</p>
-                <p className="font-kufi text-xs text-ink-soft">{next.bookTitle}</p>
-                <p className={bookNumber === 1 && chapter === "1-0" ? "font-amiri text-xl font-semibold text-ink" : "font-amiri text-2xl font-bold text-ink"}>{next.title}</p>
-              </div>
-              <ArrowLeft aria-hidden="true" className={bookNumber === 1 && chapter === "1-0" ? "h-5 w-5 shrink-0 text-accent" : "h-6 w-6 shrink-0 text-accent"} />
-            </Link>
-          )}
-          {prev && (
-            <Link
-              href={`/${prev.bookNumber}/${prev.slug}`}
-              className="inline-flex items-center gap-2 rounded-md p-2 font-kufi text-xs text-ink-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-accent"
-            >
-              <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              الفصل السابق: {prev.title}
-            </Link>
-          )}
-        </nav>
       )}
 
       {showBookNavigation && <ChapterEndNavigationBox />}
