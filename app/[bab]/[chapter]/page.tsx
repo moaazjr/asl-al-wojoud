@@ -184,14 +184,14 @@ export default async function ChapterPage({
           {next && (
             <Link
               href={`/${next.bookNumber}/${next.slug}`}
-              className="group flex items-center justify-between gap-4 rounded-xl border border-accent-bright bg-accent-soft/50 p-5 transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              className={bookNumber === 1 && chapter === "1-0" ? "group flex items-center justify-between gap-4 rounded-md px-1 py-3 transition-colors hover:bg-accent-soft/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" : "group flex items-center justify-between gap-4 rounded-xl border border-accent-bright bg-accent-soft/50 p-5 transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"}
             >
               <div className="space-y-2">
-                <p className="font-kufi text-sm font-semibold text-accent">متابعة القراءة</p>
+                <p className={bookNumber === 1 && chapter === "1-0" ? "font-kufi text-xs text-accent" : "font-kufi text-sm font-semibold text-accent"}>متابعة القراءة</p>
                 <p className="font-kufi text-xs text-ink-soft">{next.bookTitle}</p>
-                <p className="font-amiri text-2xl font-bold text-ink">{next.title}</p>
+                <p className={bookNumber === 1 && chapter === "1-0" ? "font-amiri text-xl font-semibold text-ink" : "font-amiri text-2xl font-bold text-ink"}>{next.title}</p>
               </div>
-              <ArrowLeft aria-hidden="true" className="h-6 w-6 shrink-0 text-accent" />
+              <ArrowLeft aria-hidden="true" className={bookNumber === 1 && chapter === "1-0" ? "h-5 w-5 shrink-0 text-accent" : "h-6 w-6 shrink-0 text-accent"} />
             </Link>
           )}
           {prev && (
