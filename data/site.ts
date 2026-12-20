@@ -23,7 +23,7 @@ export const siteConfig = {
   attributionYear: "٢٠٢٦",
   aboutPath: "/author",
   datePublished: "2026-08-09",
-  pages: 656,
+  pages: 667,
   bookWords: 335463,
   doi: "https://doi.org/10.5281/zenodo.21855463",
   url: siteUrl,

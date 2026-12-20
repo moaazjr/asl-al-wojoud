@@ -120,7 +120,7 @@ export default function CitePage() {
   title     = {أصل الوجود: قراءةٌ منهجيةٌ للقرآن من داخله، من المصدر إلى المصير},
   year      = {2026},
   address   = {Damascus},
-  pages     = {656},
+  pages     = {${siteConfig.pages}},
   doi       = {10.5281/zenodo.21855463},
   url       = {https://doi.org/10.5281/zenodo.21855463}
 }`}

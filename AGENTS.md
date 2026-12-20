@@ -61,7 +61,7 @@ There is no unit-test suite. "Tests" for this project are `npm run content:valid
    - `paragraph` — everything else. **Sub-headings inside a section are ordinary paragraphs** (they are only short lines).
 6. Word counts, reading time, the search corpus and `lastmod.json` are computed from those blocks. Book statistics on the site are computed from them at runtime.
 
-Word or PDF files are **not** generated. The downloadable PDF is a separate file (`FULL_BOOK_PDF_URL`) that is updated by hand, so any text change leaves the PDF behind; say so in the pull request.
+Word or PDF files are **not** generated. The downloadable PDF is `public/downloads/asl-al-wojoud.pdf`, served through `/download/full-book` (`FULL_BOOK_PDF_URL` overrides it). It is replaced by hand with the author's approved file, so any text change leaves the PDF behind; say so in the pull request.
 
 ## URLs, anchors and links
 
