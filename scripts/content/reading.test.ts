@@ -56,3 +56,20 @@ test("dotted section numbers support both Arabic digit sets without matching tex
     assert.equal(sectionNumber(q), undefined);
   }
 });
+
+test("reading edition resolves exact UTF-16 spans and rejects unrelated inputs", async () => {
+  const { bookIndex, quotation } = await import("../../lib/metrics/book");
+  const { validateMetric } = await import("../../lib/metrics/store");
+  const { edition, sequence, paragraphs } = bookIndex();
+  const first = sequence.indexOf("1-0:0:0");
+  assert.ok(first >= 0);
+  const a = sequence[first], b = sequence[first + 1];
+  const span = a + "@0~" + b + "@3";
+  assert.equal(quotation(span)?.text, paragraphs.get(a)!.text + "\n" + paragraphs.get(b)!.text.slice(0, 3));
+  assert.equal(quotation(a + "@0~" + a + "@999999"), undefined);
+  const event = { edition, id: crypto.randomUUID(), kind: "selection", unit: "1-0", span };
+  assert.ok(validateMetric(event));
+  for (const change of [{ edition: "old" }, { unit: "9-9" }, { text: "private" }, { amount: 2 }, { kind: "downloadRequest" }]) {
+    assert.equal(validateMetric({ ...event, ...change }), undefined);
+  }
+});

@@ -1,0 +1,157 @@
+import { allowed, localEnabled } from "../measurement";
+
+type Visit = { campaign: string; visit: string; reader: string; time: number };
+let edition = "";
+let campaigns: string[] = [];
+let lastVisit: Visit | undefined;
+
+function visit() {
+  let current = lastVisit;
+  try {
+    current ??= JSON.parse(sessionStorage.getItem("asl.visit") ?? "null");
+  } catch {}
+  const utm = new URLSearchParams(location.search).get("utm_campaign") ?? "";
+  const campaign = campaigns.includes(utm) ? utm : "";
+  if (!current || Date.now() - current.time > 1800000 || (campaign && current.campaign !== campaign)) {
+    current = { campaign, visit: crypto.randomUUID(), reader: crypto.randomUUID(), time: Date.now() };
+  }
+  current.time = Date.now();
+  lastVisit = current;
+  try {
+    sessionStorage.setItem("asl.visit", JSON.stringify(current));
+  } catch {}
+  return current;
+}
+
+export function emit(kind: string, unit = "", amount = 1, span = "") {
+  if (!edition || !localEnabled || !allowed("local")) return;
+  try {
+    const anonymous = ["reference", "selection", "full"].includes(kind);
+    const v = anonymous ? null : visit();
+    const id = v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID();
+    const campaign = v?.campaign ?? "";
+    void fetch("/api/metrics", {
+      method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+      headers: { "Content-Type": "application/json", "X-ASL-Consent": "v1" },
+      body: JSON.stringify({ kind, unit, span, amount, edition, id, campaign }),
+    }).catch(() => {});
+    if (kind === "downloadClick") {
+      const ticket = encodeURIComponent(JSON.stringify({ id, unit, campaign, edition }));
+      document.cookie = "asl_request=" + ticket + "; Path=/download/full-book; Max-Age=30; SameSite=Strict; Secure";
+    }
+  } catch {}
+}
+
+export function selectionSpan(range: Range) {
+  function boundary(node: Node, offset: number) {
+    const element = node instanceof Element ? node : node.parentElement;
+    const block = element?.closest<HTMLElement>("[data-passage]");
+    if (!block || element?.closest("input,textarea,[contenteditable]")) return;
+    const prefix = document.createRange();
+    prefix.selectNodeContents(block);
+    prefix.setEnd(node, offset);
+    return { block, offset: prefix.toString().length };
+  }
+  if (range.collapsed) return;
+  const start = boundary(range.startContainer, range.startOffset);
+  const end = boundary(range.endContainer, range.endOffset);
+  if (!start || !end || range.cloneContents().querySelector("input,textarea,button,aside,form,[contenteditable]")) return;
+  const a = start.block.dataset.passage!, b = end.block.dataset.passage!;
+  return { unit: a.split(":")[0], span: a + "@" + start.offset + "~" + b + "@" + end.offset };
+}
+
+export function observeReading(version: string, codes: string[]) {
+  edition = version;
+  campaigns = codes;
+  const header = document.querySelector<HTMLElement>("[data-chapter-id]");
+  const page = header?.id ?? "";
+  const blocks = Array.from(document.querySelectorAll<HTMLElement>("[data-passage]"));
+  const seen = new Set<HTMLElement>();
+  const fired = new Set<string>();
+  const seconds = new Map<string, number>();
+  const pending = new Map<string, number>();
+  let total = 0, endSeconds = 0, last = performance.now(), interaction = last;
+  const touch = () => { interaction = performance.now(); };
+  function once(kind: string, unit: string) {
+    const key = kind + "/" + unit;
+    if (fired.has(key)) return;
+    fired.add(key);
+    emit(kind, unit);
+  }
+  function flush() {
+    pending.forEach((value, unit) => emit("active", unit, value));
+    pending.clear();
+  }
+  function tick() {
+    const now = performance.now(), elapsed = now - last;
+    last = now;
+    if (!page || !blocks.length || document.hidden || !document.hasFocus() ||
+        now - interaction > 60000 || elapsed > 2000) return;
+    const middle = innerHeight / 2;
+    let nearest = Infinity, unit = "", ending = false;
+    for (const block of blocks) {
+      const { top, bottom } = block.getBoundingClientRect();
+      if (bottom <= 70 || top >= innerHeight - 60) continue;
+      seen.add(block);
+      const distance = Math.max(0, top - middle, middle - bottom);
+      const slug = block.dataset.passage!.split(":")[0];
+      once("seen", slug);
+      if (distance < nearest) {
+        nearest = distance;
+        unit = slug;
+      }
+      if (block === blocks.at(-1) && bottom <= innerHeight - 60) ending = true;
+    }
+    endSeconds = ending ? endSeconds + 1 : 0;
+    if (!unit) return;
+    total++;
+    const active = (seconds.get(unit) ?? 0) + 1;
+    seconds.set(unit, active);
+    pending.set(unit, (pending.get(unit) ?? 0) + 1);
+    if (total % 15 === 0) flush();
+    if (active >= 30) once("unitEngaged", unit);
+    if (endSeconds >= 2) once("finish", page);
+    if (total >= 30 && seen.size >= Math.min(2, blocks.length)) {
+      once("engaged", page);
+      once("reader", "");
+    }
+    ["quarter", "half", "threeQuarter"].forEach((kind, i) => {
+      if (seen.size * 4 >= blocks.length * (i + 1)) once(kind, page);
+    });
+  }
+  function onCopy(event: ClipboardEvent) {
+    if (!event.isTrusted || event.defaultPrevented || !page) return;
+    if (event.target instanceof Element && event.target.closest("input,textarea,[contenteditable],form")) return;
+    const selection = document.getSelection();
+    if (selection?.rangeCount !== 1) return;
+    const match = selectionSpan(selection.getRangeAt(0));
+    if (match) emit("selection", match.unit, 1, match.span);
+  }
+  function click(event: MouseEvent) {
+    const link = event.target instanceof Element ? event.target.closest("a") : null;
+    if (!link || link.origin !== location.origin) return;
+    if (link.pathname === "/download/full-book") emit("downloadClick", page);
+    else if (page && ["next", "prev"].includes(link.rel)) emit(link.rel, page);
+    else if (/^\/[0-8]\//.test(link.pathname)) {
+      if (link.closest("[data-sidebar]")) emit("sidebar");
+      else if (location.pathname === "/toc") emit("toc");
+      else if (location.pathname === "/subject-index") emit("subject");
+    }
+  }
+  const controller = new AbortController();
+  const options = { signal: controller.signal, capture: true };
+  for (const name of ["scroll", "pointerdown", "keydown", "focus"]) window.addEventListener(name, touch, options);
+  document.addEventListener("copy", onCopy, options);
+  document.addEventListener("click", click, options);
+  document.addEventListener("visibilitychange", flush, options);
+  window.addEventListener("pagehide", flush, options);
+  const timer = window.setInterval(tick, 1000);
+  emit("visit");
+  if (page) emit("open", page);
+  return () => {
+    controller.abort();
+    window.clearInterval(timer);
+    flush();
+    edition = "";
+  };
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
+import { observeReading } from "@/lib/metrics/client";
 import { useAuth } from "@/features/auth/use-auth";
 import { consentKey, preference, publicPath, gaEnabled, localEnabled } from "@/lib/measurement";
 import { GA4_MEASUREMENT_ID as id, trackEvent } from "@/lib/gtag";
@@ -21,13 +22,17 @@ function save(choice: string) {
   }
 }
 
-export function Measurement() {
+export function Measurement({ edition, codes }: { edition: string; codes: string }) {
   const { user, loading } = useAuth();
   const path = usePathname();
   const choice = useSyncExternalStore(subscribe, preference, () => "pending");
   const eligible = !loading && user?.role !== "admin" && publicPath(path);
   const google = eligible && gaEnabled && ["google", "both"].includes(choice);
   const last = useRef("");
+  const local = eligible && localEnabled && ["local", "both"].includes(choice);
+  useEffect(() => {
+    if (local) return observeReading(edition, codes.split(","));
+  }, [local, path, edition, codes]);
 
   useEffect(() => {
     Reflect.set(window, "ga-disable-" + id, !google);
@@ -68,7 +73,7 @@ export function Measurement() {
   if (!eligible || choice || !(localEnabled || gaEnabled)) return null;
   return (
     <aside aria-label="خصوصية القياس" className="border-b border-line bg-card p-4 text-center text-sm text-ink">
-      <p>القياس اختياري. يحسب الموقع وقت التفاعل وطلبات التحميل والحملات ومواضع النسخ المجمّعة دون قراءة الحافظة. اختيار Google يتيح له قياس الزيارات باستخدام ملفات تعريف الارتباط. يمكنك سحب الموافقة من التذييل.</p>
+      <p>القياس اختياري. يحسب الموقع وقت التفاعل وطلبات التحميل والحملات ومواضع النسخ المجمّعة دون قراءة الحافظة أو ربطها بحسابك. نستخدم تخزين التبويب لتمييز الزيارة ونحتفظ بمجاميع يومية. اختيار Google يتيح له قياس الزيارات باستخدام ملفات تعريف الارتباط. يمكنك سحب الموافقة من التذييل.</p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
         {localEnabled && <button className="rounded border border-line p-2" onClick={() => save("local")}>قياس محلي فقط</button>}
         {gaEnabled && <button className="rounded border border-line p-2" onClick={() => save("google")}>Google فقط</button>}
@@ -83,6 +88,7 @@ export function PrivacyControl() {
   if (!(localEnabled || gaEnabled)) return null;
   return (
     <button className="mt-3 underline" onClick={() => {
+      document.cookie = "asl_request=; Path=/download/full-book; Max-Age=0; Secure";
       save("");
       location.reload();
     }}>إيقاف القياس ومراجعة الخصوصية</button>

@@ -26,7 +26,7 @@ function SectionBlock({
   return (
     <section>
       <Tag
-        id={section.slug}
+        data-unit-heading="" id={section.slug}
         className={cn(HEADING_CLASS[headingLevel], SCROLL_MARGIN)}
       >
         <span className="me-2 align-middle font-kufi text-xs font-semibold text-accent-bright">
@@ -35,12 +35,12 @@ function SectionBlock({
         {section.title}
       </Tag>
       {section.desc && (
-        <p className="mb-4 font-naskh text-[0.95rem] leading-loose text-ink-soft">
+        <p data-unit-description={section.slug} className="mb-4 font-naskh text-[0.95rem] leading-loose text-ink-soft">
           {toUthmaniQuranSpans(section.desc)}
         </p>
       )}
       {section.blocks.length > 0 && (
-        <ContentRenderer blocks={section.blocks} />
+        <ContentRenderer blocks={section.blocks} unit={section.slug} />
       )}
       {interstitial}
       {section.children.map((child) => (

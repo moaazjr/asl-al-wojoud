@@ -155,3 +155,22 @@ model Notification {
 
   @@index([userId])
 }
+
+model ReadingMetric {
+  day      String
+  edition  String
+  kind     String
+  unit     String
+  campaign String
+  span     String
+  amount   Int @default(0)
+
+  @@id([day, edition, kind, unit, campaign, span])
+}
+
+model MetricReceipt {
+  digest String @id
+  day    String
+
+  @@index([day])
+}
