@@ -1,16 +1,16 @@
-type Bucket = number[];
+type Bucket = { hits: number[]; ttl: number };
 
 const buckets = new Map<string, Bucket>();
 let lastSweep = 0;
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 
-function sweep(now: number, windowMs: number) {
+function sweep(now: number) {
   if (now - lastSweep < SWEEP_INTERVAL_MS) return;
   lastSweep = now;
-  for (const [key, hits] of buckets) {
-    const fresh = hits.filter((t) => now - t < windowMs);
+  for (const [key, { hits, ttl }] of buckets) {
+    const fresh = hits.filter((t) => now - t < ttl);
     if (fresh.length === 0) buckets.delete(key);
-    else buckets.set(key, fresh);
+    else buckets.set(key, { hits: fresh, ttl });
   }
 }
 
@@ -25,11 +25,11 @@ export function rateLimit(
   windowMs: number,
 ): RateLimitResult {
   const now = Date.now();
-  sweep(now, windowMs);
+  sweep(now);
 
-  const hits = (buckets.get(key) ?? []).filter((t) => now - t < windowMs);
+  const hits = (buckets.get(key)?.hits ?? []).filter((t) => now - t < windowMs);
   if (hits.length >= limit) {
-    buckets.set(key, hits);
+    buckets.set(key, { hits, ttl: windowMs });
     const oldest = hits[0] ?? now;
     return {
       ok: false,
@@ -37,7 +37,7 @@ export function rateLimit(
     };
   }
   hits.push(now);
-  buckets.set(key, hits);
+  buckets.set(key, { hits, ttl: windowMs });
   return { ok: true, retryAfterSeconds: 0 };
 }
 

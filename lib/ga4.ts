@@ -111,7 +111,7 @@ async function run(label: string, request: ReportRequest): Promise<RunResult> {
 function describeError(error: unknown): { message: string; detail: string } {
   const code = (error as { code?: number })?.code;
   const raw = error instanceof Error ? error.message : String(error);
-  const detail = raw.slice(0, 300);
+  const detail = typeof code === "number" ? String(code) : "GA4";
   if (/DECODER|PEM|private key|asn1/i.test(raw)) {
     return {
       message:
@@ -198,7 +198,7 @@ function sortedTop(map: Map<string, AnalyticsBreakdownRow>, limit: number) {
 }
 
 const SECTION_PATH = /^\/(\d+)\/[^/]+\/?$/;
-const CHAPTER_PATH = /^\/(\d+)(\/|$)/;
+const CHAPTER_PATH = /^\/([1-7])(\/|$)/;
 
 const cache = new Map<string, { at: number; value: Ga4Status }>();
 const inFlight = new Map<string, Promise<Ga4Status>>();
@@ -293,7 +293,7 @@ async function fetchGa4Uncached(
         dimensions: [{ name: "pagePath" }, { name: "pageTitle" }],
         metrics: [{ name: "screenPageViews" }],
         orderBys: [{ metric: { metricName: "screenPageViews" }, desc: true }],
-        limit: 500,
+        limit: 10000,
       }),
       run("sources", {
         property,
@@ -301,7 +301,7 @@ async function fetchGa4Uncached(
         dimensions: [{ name: "sessionSource" }],
         metrics: [{ name: "sessions" }],
         orderBys: [{ metric: { metricName: "sessions" }, desc: true }],
-        limit: 100,
+        limit: 10000,
       }),
       run("countries", {
         property,
