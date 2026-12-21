@@ -241,7 +241,13 @@ async function fetchGa4Uncached(
     },
   };
 
-  const [overviewR, visitorsR, eventsR, dailyR, dailyEventsR, pagesR, sourcesR, countriesR] =
+  const dimensions = [
+    ["deviceCategory", "فئة الجهاز"], ["operatingSystem", "نظام التشغيل"],
+    ["browser", "المتصفح"], ["city", "المدينة التقريبية"],
+    ["sessionDefaultChannelGroup", "قنوات الوصول المدفوعة والطبيعية"],
+    ["newVsReturning", "جلسات الجدد والعائدين"],
+  ];
+  const [overviewR, visitorsR, eventsR, dailyR, dailyEventsR, pagesR, sourcesR, countriesR, audienceR] =
     await Promise.all([
       run("overview", {
         property,
@@ -252,6 +258,7 @@ async function fetchGa4Uncached(
           { name: "newUsers" },
           { name: "sessions" },
           { name: "screenPageViews" },
+          { name: "userEngagementDuration" },
         ],
       }),
       run("visitors", {
@@ -311,6 +318,10 @@ async function fetchGa4Uncached(
         orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
         limit: 15,
       }),
+      Promise.all(dimensions.map(([name]) => run(name, {
+        property, dateRanges, dimensions: [{ name }], metrics: [{ name: "sessions" }],
+        orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 15,
+      }))),
     ]);
 
   const realtimeActiveUsers = await withSlot(() =>
@@ -341,6 +352,9 @@ async function fetchGa4Uncached(
   })
     .filter(([, r]) => !r.res);
   const partialFailures = failed.map(([name]) => name);
+  audienceR.forEach((result, i) => {
+    if (!result.res) partialFailures.push(dimensions[i][1]);
+  });
   const partialFailureDetails = failed.map(([name, r]) => {
     const { message, detail } = describeError(r.error);
     return { report: name, message, detail };
@@ -428,6 +442,17 @@ async function fetchGa4Uncached(
   }
 
   const data: Ga4Data = {
+    fetchedAt: new Date().toISOString(),
+    engagementPerSession: overview.sessions && ov[5]?.value != null
+      ? Math.round(toNumber(ov[5].value) / overview.sessions) : null,
+    audience: audienceR.map(({ res }, i) => ({
+      title: dimensions[i][1],
+      unavailable: !res,
+      rows: (res?.rows ?? []).map(row => ({
+        label: row.dimensionValues?.[0]?.value || "غير محدد",
+        value: toNumber(row.metricValues?.[0]?.value),
+      })).filter(row => dimensions[i][0] !== "city" || row.value >= 10),
+    })),
     propertyId,
     realtimeActiveUsers,
     overview,

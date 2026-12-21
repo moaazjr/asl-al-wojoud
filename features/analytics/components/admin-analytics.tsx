@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatCard } from "@/features/dashboard/components/stat-card";
+import { localEnabled } from "@/lib/measurement";
+import { ReadingPanel } from "./reading-panel";
 import { TrendChart, BreakdownList } from "./trend-chart";
 import {
   ANALYTICS_PRESETS,
@@ -235,6 +237,7 @@ export function AdminAnalytics() {
 
       {data && (
         <div className={cn("space-y-6 transition-opacity", loading && "opacity-60")} aria-busy={loading}>
+          {localEnabled && <ReadingPanel key={data.generatedAt} period={data.period} />}
           <CommentsBlock stats={comments} error={data.commentsError} />
 
           {ga4?.state === "not-configured" && <SetupRequiredState missing={ga4.missing} />}
@@ -375,6 +378,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
           <StatCard label="إجمالي المستخدمين في الفترة" value={fmt(overview.totalUsers)} icon={Users} />
           <StatCard label="الزوّار النشطون" value={fmt(overview.activeUsers)} icon={Users} tone="sky" />
           <StatCard label="زوّار جدد" value={fmt(overview.newUsers)} icon={UserPlus} tone="emerald" />
+          <StatCard label="متوسط التفاعل بالثواني للجلسة" value={data.engagementPerSession == null ? "غير متاح" : fmt(data.engagementPerSession)} icon={Activity} />
           <StatCard label="الجلسات" value={fmt(overview.sessions)} icon={Activity} />
           <StatCard label="مشاهدات الصفحات" value={fmt(overview.screenPageViews)} icon={Eye} tone="amber" />
           <StatCard label="فتح صفحات القراءة" value={data.partialFailures.includes("events") ? "غير متاح" : fmt(overview.chapterOpen)} icon={BookOpenCheck} tone="emerald" hint="حدث chapter_open" />
@@ -390,6 +394,9 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <p className="text-xs text-ink-soft lg:col-span-2">جلب GA4 بتوقيت دمشق {new Date(data.fetchedAt).toLocaleString("ar",{timeZone:"Asia/Damascus"})}. تُحجب المدن دون عشر جلسات.</p>
+        {data.audience.map(item => <BreakdownList key={item.title} title={item.title + " · جلسات"} rows={item.rows}
+          emptyLabel={item.unavailable ? "غير متاح" : "لا توجد بيانات قابلة للعرض"} />)}
         <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.sources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" showShare />
         <BreakdownList title="الزوّار حسب الدولة" rows={data.countries} emptyLabel={data.partialFailures.includes("countries") ? "غير متاح" : "لا توجد بيانات جغرافية بعد."} showShare />
         <BreakdownList title="أكثر الأبواب زيارةً" rows={data.topChapters} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات للأبواب بعد."} tone="emerald" />

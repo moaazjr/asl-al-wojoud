@@ -73,3 +73,15 @@ test("reading edition resolves exact UTF-16 spans and rejects unrelated inputs",
     assert.equal(validateMetric({ ...event, ...change }), undefined);
   }
 });
+
+test("aggregate readings independently and suppress rare spans", async () => {
+  const { aggregate } = await import("../../lib/metrics/report");
+  const row = { kind: "selection", unit: "1-0", campaign: "", span: "1-0:0:0@0~1-0:0:0@3", amount: 9 };
+  assert.equal(aggregate([row]).quotes.length, 0);
+  const report = aggregate([{ ...row, amount: 10 }, { ...row, unit: "1-1-3", kind: "active", span: "", amount: 15 }]);
+  assert.equal(report.quotes[0].text, "بسم");
+  assert.equal(report.sections[0].key, "1-1-3");
+  assert.equal(report.pages[0].key, "1-1");
+  assert.equal(report.books[0].counts.active, 15);
+  assert.equal(report.campaigns.length, 0);
+});
