@@ -73,12 +73,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     for (const [key, handler] of Object.entries(events)) window.addEventListener(key, handler);
     window.addEventListener("storage", storage);
     window.addEventListener("pageshow", restore);
-    void refresh();
+    const initial = window.setTimeout(refresh, 0);
     return () => {
       pause();
       for (const [key, handler] of Object.entries(events)) window.removeEventListener(key, handler);
       window.removeEventListener("storage", storage);
       window.removeEventListener("pageshow", restore);
+      window.clearTimeout(initial);
     };
   }, [refresh]);
 
