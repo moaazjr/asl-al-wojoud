@@ -1,3 +1,4 @@
+import { permitsMeasurement } from "@/lib/server-auth";
 import { after, NextRequest, NextResponse } from "next/server";
 import { recordMetric, validateMetric } from "@/lib/metrics/store";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
@@ -18,7 +19,7 @@ export async function GET(request: NextRequest) {
     after(async () => {
       try {
         const metric = validateMetric({ ...JSON.parse(ticket), kind: "downloadRequest" }, true);
-        if (metric) await recordMetric(metric);
+        if (metric && await permitsMeasurement()) await recordMetric(metric);
       } catch {
         return;
       }

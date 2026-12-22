@@ -77,3 +77,10 @@ export async function destroySession(): Promise<void> {
 export function roleToEnum(role: Role): "USER" | "ADMIN" {
   return role === "admin" ? "ADMIN" : "USER";
 }
+
+export async function permitsMeasurement() {
+  const store = await cookies();
+  if (!store.has(SESSION_COOKIE)) return true;
+  if (store.getAll(SESSION_COOKIE).length !== 1) return false;
+  return (await getCurrentUser())?.role === "user";
+}

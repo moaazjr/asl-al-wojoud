@@ -29,9 +29,14 @@ export function Measurement({ edition, codes }: { edition: string; codes: string
   const eligible = ready && publicPath(path);
   const google = eligible && gaEnabled && ["google", "both"].includes(choice);
   const last = useRef("");
+  const opened = useRef("");
   const local = eligible && localEnabled && ["local", "both"].includes(choice);
   useEffect(() => {
-    if (local) return observeReading(edition, codes.split(","));
+    if (opened.current !== path) opened.current = "";
+    if (!local || !sessionReady()) return;
+    const entry = opened.current !== path;
+    opened.current = path;
+    return observeReading(edition, codes.split(","), entry);
   }, [local, path, edition, codes]);
   useEffect(() => subscribeSession(() => {
     if (!sessionReady()) Reflect.set(window, "ga-disable-" + id, true);
