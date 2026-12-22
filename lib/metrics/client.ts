@@ -31,7 +31,7 @@ export function emit(kind: string, unit = "", amount = 1, span = "") {
     const id = v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID();
     const campaign = v?.campaign ?? "";
     void fetch("/api/metrics", {
-      method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+      method: "POST", credentials: "same-origin", referrerPolicy: "no-referrer", keepalive: true,
       headers: { "Content-Type": "application/json", "X-ASL-Consent": "v1" },
       body: JSON.stringify({ kind, unit, span, amount, edition, id, campaign }),
     }).catch(() => {});
@@ -60,7 +60,7 @@ export function selectionSpan(range: Range) {
   return { unit: a.split(":")[0], span: a + "@" + start.offset + "~" + b + "@" + end.offset };
 }
 
-export function observeReading(version: string, codes: string[]) {
+export function observeReading(version: string, codes: string[], entry = true) {
   edition = version;
   campaigns = codes;
   const header = document.querySelector<HTMLElement>("[data-chapter-id]");
@@ -146,8 +146,8 @@ export function observeReading(version: string, codes: string[]) {
   document.addEventListener("visibilitychange", flush, options);
   window.addEventListener("pagehide", flush, options);
   const timer = window.setInterval(tick, 1000);
-  emit("visit");
-  if (page) emit("open", page);
+  if (entry) emit("visit");
+  if (entry && page) emit("open", page);
   return () => {
     controller.abort();
     window.clearInterval(timer);

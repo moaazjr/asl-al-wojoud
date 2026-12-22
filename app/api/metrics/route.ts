@@ -1,3 +1,4 @@
+import { permitsMeasurement } from "@/lib/server-auth";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { recordMetric, validateMetric } from "@/lib/metrics/store";
 
@@ -16,6 +17,7 @@ export async function POST(request: Request) {
   const metric = validateMetric(await request.json().catch(() => null));
   if (!metric) return new Response(null, { status: 400 });
   try {
+    if (!(await permitsMeasurement())) return new Response(null, { status: 403 });
     await recordMetric(metric);
     return new Response(null, { status: 204 });
   } catch {
