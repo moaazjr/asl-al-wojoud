@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/features/auth/use-auth";
+import { sessionReady, subscribeSession } from "@/lib/session-measurement";
 import { consentKey, preference, publicPath, gaEnabled, localEnabled } from "@/lib/measurement";
 import { GA4_MEASUREMENT_ID as id, trackEvent } from "@/lib/gtag";
 
@@ -22,17 +22,20 @@ function save(choice: string) {
 }
 
 export function Measurement() {
-  const { user, loading } = useAuth();
+  const ready = useSyncExternalStore(subscribeSession, sessionReady, () => false);
   const path = usePathname();
   const choice = useSyncExternalStore(subscribe, preference, () => "pending");
-  const eligible = !loading && user?.role !== "admin" && publicPath(path);
+  const eligible = ready && publicPath(path);
   const google = eligible && gaEnabled && ["google", "both"].includes(choice);
   const last = useRef("");
+  useEffect(() => subscribeSession(() => {
+    if (!sessionReady()) Reflect.set(window, "ga-disable-" + id, true);
+  }), []);
 
   useEffect(() => {
-    Reflect.set(window, "ga-disable-" + id, !google);
-    if (!google) {
-      last.current = "";
+    Reflect.set(window, "ga-disable-" + id, !google || !sessionReady());
+    if (!google || !sessionReady()) {
+      if (sessionReady()) last.current = "";
       window.gtag = undefined;
       return;
     }

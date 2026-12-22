@@ -56,3 +56,19 @@ test("dotted section numbers support both Arabic digit sets without matching tex
     assert.equal(sectionNumber(q), undefined);
   }
 });
+
+import { measurable, sessionReady, setVerified } from "../../lib/session-measurement";
+
+test("measurement requires a verified guest or reader and stops on invalidation", () => {
+  assert.equal(sessionReady(), false);
+  for (const account of [undefined, {}, {role: "user"}, {role: "admin", id: "1"}, {role: "other", id: "2"}]) {
+    assert.equal(measurable(account), false);
+  }
+  assert.equal(measurable(null, true), false);
+  assert.equal(measurable(null), true);
+  assert.equal(measurable({role: "user", id: "1"}, true), true);
+  setVerified(true);
+  assert.equal(sessionReady(), true);
+  setVerified(false);
+  assert.equal(sessionReady(), false);
+});
