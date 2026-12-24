@@ -1,16 +1,17 @@
+import { attributionLabel } from "./attribution";
 import "server-only";
 import { bookIndex, quotation } from "./book";
 import { prisma } from "../prisma";
 import { shiftIsoDate, type AnalyticsPeriod } from "../../interfaces/analytics";
 
 type Counts = Record<string, number>;
-type Row = { unit: string; kind: string; campaign: string; span: string; amount: number };
+type Row = { day?: string; unit: string; kind: string; campaign: string; span: string; amount: number };
 export const labels: Record<string, string> = {
   visit: "زيارات التبويب", reader: "زيارات متفاعلة", open: "فتح صفحات القراءة",
   engaged: "تفاعل مع صفحة", active: "ثوانٍ نشطة", seen: "ظهور وحدة",
   unitEngaged: "تفاعل مع وحدة", quarter: "تغطية الربع", half: "تغطية النصف",
   threeQuarter: "تغطية ثلاثة أرباع", finish: "بلوغ النهاية",
-  next: "نقر التالي", prev: "نقر السابق", selection: "نسخ محدد", full: "نسخ البحث",
+  jump: "نقر رابط مبحث", next: "نقر التالي", prev: "نقر السابق", selection: "نسخ محدد", full: "نسخ البحث",
   reference: "نسخ المرجع", downloadClick: "نقر التحميل", downloadRequest: "طلب التحويل",
   toc: "الفهرس العام", subject: "فهرس الموضوعات", sidebar: "الفهرس الجانبي",
   search: "بحث بنتائج", noResults: "بحث بلا نتائج",
@@ -28,24 +29,37 @@ export function aggregate(rows: Row[]) {
   const pages = new Map<string, Counts>();
   const sections = new Map<string, Counts>();
   const books = new Map<string, Counts>();
+  const ranges = new Map<string, { amount: number; days: Counts }>();
   const quotes = [];
-  for (const { unit, kind, campaign, span, amount } of rows) {
+  for (const { unit, kind, campaign, span, amount, day } of rows) {
     totals[kind] = (totals[kind] ?? 0) + amount;
     const meta = units.get(unit);
     if (kind === "selection") {
-      if (amount < 10 || !meta) continue;
-      const q = quotation(span);
-      if (q) quotes.push({ span, amount, ...q, title: meta.title, num: meta.num, end: units.get(q.last)?.num });
-      continue;
+      if (!meta) continue;
+      const range = ranges.get(span) ?? { amount: 0, days: {} as Counts };
+      range.amount += amount;
+      if (day) range.days[day] = (range.days[day] ?? 0) + amount;
+      ranges.set(span, range);
     }
-    if (kind === "full" || kind === "reference") continue;
+    if (kind === "reference") continue;
     if (["visit", "reader", "engaged", "downloadClick", "downloadRequest", "next"].includes(kind)) {
-      add(campaigns, campaign || "غير منسوب", kind, amount);
+      add(campaigns, attributionLabel(campaign), kind, amount);
     }
     if (!meta) continue;
     add(pages, meta.page, kind, amount);
     add(books, meta.num.split(".")[0], kind, amount);
-    if (["seen", "unitEngaged", "active"].includes(kind)) add(sections, unit, kind, amount);
+    if (kind === "selection" || kind === "full") {
+      add(pages, meta.page, "copies", amount);
+      add(books, meta.num.split(".")[0], "copies", amount);
+      add(sections, unit, "copies", amount);
+    }
+    if (["seen","unitEngaged","active","selection","full","jump"].includes(kind)) add(sections, unit, kind, amount);
+  }
+  for (const [span, counts] of ranges) {
+    const q = quotation(span);
+    if (!q) continue;
+    const meta = units.get(q.unit)!;
+    quotes.push({ span, ...counts, ...q, title: meta.title, num: meta.num, end: units.get(q.last)?.num });
   }
   function ranked(map: Map<string, Counts>) {
     return Array.from(map, ([key, counts]) => ({
@@ -65,12 +79,12 @@ export async function readingReport(period: AnalyticsPeriod) {
   const days = 1 + Math.round((Date.parse(period.endDate) - Date.parse(period.startDate)) / 86400000);
   const previous = { gte: shiftIsoDate(period.startDate, -days), lt: period.startDate };
   const where = { edition, day: { gte: period.startDate, lte: period.endDate } };
-  const [first, grouped, before, series] = await Promise.all([
-    prisma.readingMetric.findFirst({ where: { edition }, orderBy: { day: "asc" }, select: { day: true } }),
-    prisma.readingMetric.groupBy({ by: ["kind","unit","campaign","span"], where, _sum: { amount: true } }),
-    prisma.readingMetric.groupBy({ by: ["kind"], where: { edition, day: previous }, _sum: { amount: true } }),
-    prisma.readingMetric.groupBy({ by: ["day"], where: { ...where, kind: "engaged" }, _sum: { amount: true }, orderBy: { day: "asc" } }),
-  ]);
+  const [first, grouped, before, series] = await prisma.$transaction(tx => Promise.all([
+    tx.readingMetric.findFirst({ where: { edition }, orderBy: { day: "asc" }, select: { day: true } }),
+    tx.readingMetric.groupBy({ by: ["day","kind","unit","campaign","span"], where, _sum: { amount: true } }),
+    tx.readingMetric.groupBy({ by: ["kind"], where: { edition, day: previous }, _sum: { amount: true } }),
+    tx.readingMetric.groupBy({ by: ["day"], where: { ...where, kind: "engaged" }, _sum: { amount: true }, orderBy: { day: "asc" } }),
+  ]), { isolationLevel: "RepeatableRead" });
   return {
     ...aggregate(grouped.map(row => ({ ...row, amount: row._sum.amount ?? 0 }))),
     labels, edition, first: first?.day, period, generated: new Date().toISOString(),

@@ -15,14 +15,7 @@ export async function GET(req: Request) {
   const headers = { "Cache-Control": "private, no-store" };
   try {
     const report = await readingReport(period);
-    if (params.get("format") === "xlsx") {
-      return new Response(new Uint8Array(workbook(report)), { headers: {
-        ...headers,
-        "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": 'attachment; filename="reading-' + period.endDate + '.xlsx"',
-      } });
-    }
-    return Response.json(report, { headers });
+    return Response.json({ ...report, excel: workbook(report).toString("base64") }, { headers });
   } catch {
     return new Response(null, { status: 503 });
   }

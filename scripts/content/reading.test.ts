@@ -74,10 +74,10 @@ test("reading edition resolves exact UTF-16 spans and rejects unrelated inputs",
   }
 });
 
-test("aggregate readings independently and suppress rare spans", async () => {
+test("aggregate readings independently and show first copy", async () => {
   const { aggregate } = await import("../../lib/metrics/report");
-  const row = { kind: "selection", unit: "1-0", campaign: "", span: "1-0:0:0@0~1-0:0:0@3", amount: 9 };
-  assert.equal(aggregate([row]).quotes.length, 0);
+  const row = { kind: "selection", unit: "1-0", campaign: "", span: "1-0:0:0@0~1-0:0:0@3", amount: 1 };
+  assert.equal(aggregate([row]).quotes.length, 1);
   const report = aggregate([{ ...row, amount: 10 }, { ...row, unit: "1-1-3", kind: "active", span: "", amount: 15 }]);
   assert.equal(report.quotes[0].text, "بسم");
   assert.equal(report.sections[0].key, "1-1-3");
@@ -100,4 +100,73 @@ test("measurement requires a verified guest or reader and stops on invalidation"
   assert.equal(sessionReady(), true);
   setVerified(false);
   assert.equal(sessionReady(), false);
+});
+
+test("GA4 preview never falls back to the official destination", async () => {
+  const { official, measurementId, analyticsMode } = await import("../../lib/analytics-environment");
+  const live = measurementId("production", official);
+  assert.ok(live);
+  assert.equal(measurementId("production", "test.example"), "");
+  assert.equal(measurementId("preview", "test.example", live), "");
+  assert.equal(measurementId("preview", "test.example", "G-TEST123"), "G-TEST123");
+  assert.equal(measurementId("preview", official, "G-TEST123"), "");
+  assert.equal(analyticsMode("production", "preview", "https://" + official), "off");
+  assert.equal(analyticsMode("preview", "preview", "https://" + official), "off");
+});
+
+test("campaign source uses exact domains and an allowlist", async () => {
+  const { landing, sourceKey } = await import("../../lib/metrics/attribution");
+  const resolve = (search: string, ref = "") => landing(search, ref, "example.test", ["trial"]);
+  assert.equal(resolve("?utm_campaign=TRIAL&utm_source=fb&utm_medium=paid_social"), "trial|facebook|paid_social");
+  assert.equal(resolve("?utm_campaign=other"), "");
+  assert.equal(resolve("?utm_campaign=trial&utm_campaign=other"), "");
+  assert.equal(resolve("", "https://l.instagram.com/post"), "|instagram|referral");
+  assert.equal(resolve("", "https://facebook.com.invalid/"), "");
+  assert.equal(resolve("", "https://example.test/toc"), null);
+  assert.equal(sourceKey("trial|facebook|paid_social", ["trial"]), "trial|facebook|paid_social");
+  assert.equal(sourceKey("trial|facebook|private", ["trial"]), "");
+});
+
+test("GA4 grouping rejects misleading substrings and recognizes Zenodo", async () => {
+  const { groupSource } = await import("../../lib/ga4");
+  assert.equal(groupSource("l.facebook.com"), "Facebook");
+  assert.equal(groupSource("facebook.com.example.org"), "facebook.com.example.org");
+  assert.equal(groupSource("zenodo.org"), "Zenodo");
+  assert.equal(groupSource("notinstagram"), "notinstagram");
+});
+
+test("first word, daily totals, location and content rankings exclude reference clicks", async () => {
+  const { aggregate } = await import("../../lib/metrics/report");
+  const row = { unit: "1-1-3", kind: "selection", campaign: "", amount: 1, span: "1-1-3:0:0@0~1-1-3:0:0@2" };
+  const report = aggregate([{ ...row, day: "2026-12-23" }, { ...row, day: "2026-12-24", amount: 2 },
+    { ...row, kind: "full", span: "" }, { ...row, kind: "reference", unit: "1-1", span: "" }]);
+  assert.equal(report.quotes.length, 1);
+  assert.equal(report.quotes[0].category, "كلمة");
+  assert.equal(report.quotes[0].href, "/1/1-1#quote-" + row.span);
+  assert.deepEqual(report.quotes[0].days, {"2026-12-23": 1, "2026-12-24": 2});
+  for (const ranking of [report.sections,report.pages,report.books]) {
+    assert.equal(ranking[0].counts.copies, 4);
+    assert.equal(ranking[0].counts.selection, 3);
+  }
+  assert.equal(report.totals.reference, 1);
+  assert.equal(report.campaigns.length, 0);
+});
+
+test("passage links resolve to actual chapter paths including long same-page selections", async () => {
+  const { bookIndex, quotation } = await import("../../lib/metrics/book");
+  const { getAllChapterSlugs } = await import("../../lib/content");
+  const paths = new Set(getAllChapterSlugs().map(x => "/" + x.bookNumber + "/" + x.slug));
+  const { sequence, paragraphs } = bookIndex();
+  const visited = new Set();
+  for (const key of sequence) {
+    const p = paragraphs.get(key)!;
+    if (visited.has(p.unit) || !p.text.trim()) continue;
+    const q = quotation(key + "@0~" + key + "@" + p.text.length);
+    assert.ok(q && paths.has(q.href.split("#")[0]), key);
+    visited.add(p.unit);
+  }
+  assert.ok(visited.size > 600);
+  const keys = sequence.filter(key => key.startsWith("3-3-") || key.startsWith("3-3:"));
+  assert.ok(quotation(keys[0] + "@0~" + keys[510] + "@1"));
+  assert.equal(quotation(sequence[0] + "@0~" + keys[510] + "@1"), undefined);
 });

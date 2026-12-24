@@ -72,6 +72,7 @@ export function AdminAnalytics() {
 
   React.useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     const params = new URLSearchParams({ range: query.range });
     if (query.range === "custom" && query.start && query.end) {
       params.set("start", query.start);
@@ -80,6 +81,7 @@ export function AdminAnalytics() {
     if (reload.fresh) params.set("fresh", "1");
 
     fetch(`/api/admin/analytics?${params.toString()}`, {
+      signal: controller.signal,
       credentials: "same-origin",
       cache: "no-store",
     })
@@ -105,12 +107,15 @@ export function AdminAnalytics() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [query, reload]);
 
   function selectPreset(range: AnalyticsPreset) {
     setCustomOpen(false);
-    if (query.range === range) return;
+    if (query.range === range && !error) return;
+    setData(null);
+    setError(null);
     setLoading(true);
     setQuery({ range });
   }
@@ -118,11 +123,15 @@ export function AdminAnalytics() {
   function applyCustom(e: React.FormEvent) {
     e.preventDefault();
     if (!customStart || !customEnd) return;
+    setData(null);
+    setError(null);
     setLoading(true);
     setQuery({ range: "custom", start: customStart, end: customEnd });
   }
 
   function refresh() {
+    setData(null);
+    setError(null);
     setLoading(true);
     setReload((r) => ({ key: r.key + 1, fresh: true }));
   }
@@ -237,7 +246,7 @@ export function AdminAnalytics() {
 
       {data && (
         <div className={cn("space-y-6 transition-opacity", loading && "opacity-60")} aria-busy={loading}>
-          {localEnabled && <ReadingPanel key={data.generatedAt} period={data.period} />}
+          {localEnabled && <ReadingPanel key={[data.period.startDate, data.period.endDate, data.generatedAt].join("/")} period={data.period} />}
           <CommentsBlock stats={comments} error={data.commentsError} />
 
           {ga4?.state === "not-configured" && <SetupRequiredState missing={ga4.missing} />}
@@ -317,7 +326,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
             <p className="text-xs leading-relaxed">
               إن كان الموقع قد نُشر حديثًا بمعرّف القياس الصحيح، فهذا طبيعي: يعالج Google Analytics البيانات
               خلال 24 إلى 48 ساعة، ويمكنك رؤية الزيارات الحالية فورًا من «التقارير ← الوقت الفعلي» داخل GA4.
-              إن استمرّ ذلك أكثر من يومين، فتأكّد أن معرّف القياس في الموقع (G-C83FD7LGXN)
+              إن استمرّ ذلك أكثر من يومين، فتأكّد أن معرّف القياس في الموقع
               هو نفسه معرّف مصدر البيانات داخل الخاصية {data.propertyId}.
             </p>
           </div>
@@ -387,8 +396,8 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {!data.partialFailures.includes("daily") && !data.partialFailures.includes("daily") && <TrendChart title="الزوّار النشطون يوميًا" tone="sky" data={daily.map((p) => ({ date: p.date, value: p.activeUsers }))} />}
-        {!data.partialFailures.includes("daily") && !data.partialFailures.includes("daily") && <TrendChart title="مشاهدات الصفحات يوميًا" tone="amber" data={daily.map((p) => ({ date: p.date, value: p.screenPageViews }))} />}
+        {!data.partialFailures.includes("daily") && <TrendChart title="الزوّار النشطون يوميًا" tone="sky" data={daily.map((p) => ({ date: p.date, value: p.activeUsers }))} />}
+        {!data.partialFailures.includes("daily") && <TrendChart title="مشاهدات الصفحات يوميًا" tone="amber" data={daily.map((p) => ({ date: p.date, value: p.screenPageViews }))} />}
         {!data.partialFailures.includes("dailyEvents") && !data.partialFailures.includes("daily") && <TrendChart title="فتح صفحات القراءة يوميًا" tone="emerald" data={daily.map((p) => ({ date: p.date, value: p.chapterOpen }))} />}
         {!data.partialFailures.includes("dailyEvents") && !data.partialFailures.includes("daily") && <TrendChart title="نقرات تحميل PDF يوميًا" data={daily.map((p) => ({ date: p.date, value: p.pdfDownload }))} />}
       </div>

@@ -11,6 +11,9 @@ const mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
 function xml(s: string) {
   return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 }
+function excerpt(text: string) {
+  return text.length > 32767 ? text.slice(0, 32700) + "… [النص الكامل في لوحة الإدارة]" : text;
+}
 function sheet(rows: Cell[][]) {
   const data = rows.map(row => "<row>" + row.map(v => typeof v === "number"
     ? '<c t="n"><v>' + v + '</v></c>'
@@ -23,16 +26,19 @@ export function workbook(r: ReadingReport) {
     "المؤشرات": [
       ["بدء الفترة", r.period.startDate], ["نهايتها", r.period.endDate], ["إصدار المتن",r.edition],
       ["مصدر البيانات", "القياس المحلي الاختياري"], ["أول تسجيل", r.first], ["وقت الجلب", r.generated],
+      ["بداية المقارنة",r.previous.gte], ["نهاية المقارنة غير شاملة",r.previous.lt],
       ["المؤشر","الحالي","السابق"], ...Object.entries(r.labels).map(([k,v]) => [v, r.totals[k], r.prior[k]]),
     ],
     "النصوص": [["البداية","النهاية","العنوان","الموضع","الكلمات","المرات","المقتطف"],
-      ...r.quotes.map(q => [q.num,q.end,q.title,q.span,q.words,q.amount,q.text])],
-    "الحملات": [["الرمز","الزيارات","المتفاعلة","نقر التحميل","طلبات التحويل"],
+      ...r.quotes.map(q => [q.num,q.end,q.title,q.span,q.words,q.amount,excerpt(q.text)])],
+    "النسخ اليومي": [["اليوم","المبحث","النوع","النص","العدد","المسار"],
+      ...r.quotes.flatMap(q => Object.entries(q.days).sort().map(([day,n]) => [day,q.num,q.category,excerpt(q.text),n,q.href]))],
+    "الحملات": [["الحملة والمصدر والوسيط","الزيارات","المتفاعلة","نقر التحميل","طلبات التحويل"],
       ...r.campaigns.map(c => [c.name,c.counts.visit,c.counts.reader,c.counts.downloadClick,c.counts.downloadRequest])],
   };
   for (const [title, rows] of [["الأبواب",r.books],["الصفحات",r.pages],["الوحدات",r.sections]] as const) {
-    tabs[title] = [["الرقم","العنوان","الثواني","الظهور","تفاعل الوحدة","فتح الصفحة","تفاعل الصفحة","بلوغ النهاية"],
-      ...rows.map(x => [x.num,x.title,x.counts.active,x.counts.seen,x.counts.unitEngaged,x.counts.open,x.counts.engaged,x.counts.finish])];
+    tabs[title] = [["الرقم","العنوان","الثواني","الظهور","تفاعل الوحدة","فتح الصفحة","تفاعل الصفحة","بلوغ النهاية","التحديد","البحث كاملًا","نسخ المحتوى","نقر رابط مبحث"],
+      ...rows.map(x => [x.num,x.title,x.counts.active,x.counts.seen,x.counts.unitEngaged,x.counts.open,x.counts.engaged,x.counts.finish,x.counts.selection,x.counts.full,x.counts.copies,x.counts.jump])];
   }
   const zip = new AdmZip();
   const add = (file: string, content: string) => zip.addFile(file, Buffer.from(content));

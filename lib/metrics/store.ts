@@ -1,3 +1,4 @@
+import { sourceKey } from "./attribution";
 import "server-only";
 import { createHash } from "node:crypto";
 import { prisma } from "../prisma";
@@ -5,12 +6,11 @@ import { todayIso } from "../../interfaces/analytics";
 import { bookIndex, quotation } from "./book";
 
 const kinds = new Set(["visit", "reader", "open", "active", "engaged", "seen", "unitEngaged",
-  "finish", "quarter", "half", "threeQuarter", "next", "prev", "downloadClick",
+  "finish", "quarter", "half", "threeQuarter", "next", "prev", "jump", "downloadClick",
   "selection", "reference", "full", "toc", "subject", "sidebar", "search", "noResults"]);
 
 export function campaignKey(input: unknown) {
-  if (typeof input !== "string" || !/^[a-z0-9_-]{1,48}$/.test(input)) return "";
-  return process.env.METRIC_CAMPAIGNS?.split(",").includes(input) ? input : "";
+  return typeof input === "string" ? sourceKey(input, process.env.METRIC_CAMPAIGNS?.split(",") ?? []) : "";
 }
 
 export function validateMetric(raw: unknown, download = false) {

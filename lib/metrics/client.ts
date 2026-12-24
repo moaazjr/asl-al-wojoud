@@ -1,3 +1,4 @@
+import { landing, sourceKey } from "./attribution";
 import { allowed, localEnabled } from "../measurement";
 
 type Visit = { campaign: string; visit: string; reader: string; time: number };
@@ -5,15 +6,16 @@ let edition = "";
 let campaigns: string[] = [];
 let lastVisit: Visit | undefined;
 
-function visit() {
+function visit(entry = false) {
   let current = lastVisit;
   try {
     current ??= JSON.parse(sessionStorage.getItem("asl.visit") ?? "null");
   } catch {}
-  const utm = new URLSearchParams(location.search).get("utm_campaign") ?? "";
-  const campaign = campaigns.includes(utm) ? utm : "";
-  if (!current || Date.now() - current.time > 1800000 || (campaign && current.campaign !== campaign)) {
-    current = { campaign, visit: crypto.randomUUID(), reader: crypto.randomUUID(), time: Date.now() };
+  const incoming = entry ? landing(location.search, lastVisit ? "" : document.referrer, location.hostname, campaigns) : null;
+  if (!current || !Number.isFinite(current.time) || Date.now() - current.time > 1800000 ||
+      typeof current.campaign !== "string" || sourceKey(current.campaign, campaigns) !== current.campaign ||
+      (incoming !== null && incoming !== current.campaign)) {
+    current = { campaign: incoming ?? "", visit: crypto.randomUUID(), reader: crypto.randomUUID(), time: Date.now() };
   }
   current.time = Date.now();
   lastVisit = current;
@@ -27,7 +29,7 @@ export function emit(kind: string, unit = "", amount = 1, span = "") {
   if (!edition || !localEnabled || !allowed("local")) return;
   try {
     const anonymous = ["reference", "selection", "full"].includes(kind);
-    const v = anonymous ? null : visit();
+    const v = anonymous ? null : visit(kind === "visit");
     const id = v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID();
     const campaign = v?.campaign ?? "";
     void fetch("/api/metrics", {
@@ -130,6 +132,7 @@ export function observeReading(version: string, codes: string[], entry = true) {
   function click(event: MouseEvent) {
     const link = event.target instanceof Element ? event.target.closest("a") : null;
     if (!link || link.origin !== location.origin) return;
+    if (page && /^#[1-7]-[0-9]+-[0-9]+(?:-[0-9]+)*$/.test(link.hash)) emit("jump", link.hash.slice(1));
     if (link.pathname === "/download/full-book") emit("downloadClick", page);
     else if (page && ["next", "prev"].includes(link.rel)) emit(link.rel, page);
     else if (/^\/[0-8]\//.test(link.pathname)) {

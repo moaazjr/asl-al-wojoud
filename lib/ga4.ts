@@ -1,3 +1,4 @@
+import { analyticsMode } from "./analytics-environment";
 import "server-only";
 import { BetaAnalyticsDataClient, type protos } from "@google-analytics/data";
 import type {
@@ -14,22 +15,22 @@ import { normalizePrivateKey, privateKeyProblem } from "@/lib/ga4-key";
 const GA4_START_OF_TIME = "2015-08-14";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-export const GA4_ENV_KEYS = [
-  "GA4_PROPERTY_ID",
-  "GA4_CLIENT_EMAIL",
-  "GA4_PRIVATE_KEY",
-] as const;
+const mode = analyticsMode(process.env.NEXT_PUBLIC_ANALYTICS_ENV, process.env.VERCEL_ENV, process.env.NEXT_PUBLIC_SITE_URL);
+const prefix = mode === "production" ? "GA4_" : "PREVIEW_GA4_";
+const keys = ["PROPERTY_ID", "CLIENT_EMAIL", "PRIVATE_KEY"].map(key => prefix + key);
 
 function env() {
   return {
-    propertyId: process.env.GA4_PROPERTY_ID?.trim() ?? "",
-    clientEmail: process.env.GA4_CLIENT_EMAIL?.trim() ?? "",
-    privateKey: normalizePrivateKey(process.env.GA4_PRIVATE_KEY),
+    propertyId: process.env[keys[0]]?.trim() ?? "",
+    clientEmail: process.env[keys[1]]?.trim() ?? "",
+    privateKey: normalizePrivateKey(process.env[keys[2]]),
   };
 }
 
 export function missingGa4Env(): string[] {
-  return GA4_ENV_KEYS.filter((key) => !process.env[key]?.trim());
+  if (mode === "off") return ["NEXT_PUBLIC_ANALYTICS_ENV"];
+  if (mode === "preview" && env().propertyId && env().propertyId === process.env.GA4_PROPERTY_ID?.trim()) return ["PREVIEW_GA4_PROPERTY_ID"];
+  return keys.filter(key => !process.env[key]?.trim());
 }
 
 export function isGa4Configured(): boolean {
@@ -123,7 +124,7 @@ function describeError(error: unknown): { message: string; detail: string } {
     case 7:
       return {
         message:
-          `حساب الخدمة ${process.env.GA4_CLIENT_EMAIL?.trim() || "(GA4_CLIENT_EMAIL)"} لا يملك صلاحية القراءة على الخاصية ${process.env.GA4_PROPERTY_ID?.trim() || ""}. أضِفه من Google Analytics ← Admin ← Property access management بدور Viewer، أو تأكّد أن Google Analytics Data API مفعّلة في مشروع Google Cloud.`,
+          `حساب الخدمة ${env().clientEmail || "(GA4_CLIENT_EMAIL)"} لا يملك صلاحية القراءة على الخاصية ${env().propertyId}. أضِفه من Google Analytics ← Admin ← Property access management بدور Viewer، أو تأكّد أن Google Analytics Data API مفعّلة في مشروع Google Cloud.`,
         detail,
       };
     case 16:
@@ -175,14 +176,15 @@ function gaDateRange(period: AnalyticsPeriod) {
 
 const SOURCE_GROUPS: { label: string; test: RegExp }[] = [
   { label: "مباشر", test: /^\(direct\)$/ },
-  { label: "Google", test: /(^|\.)google(\.|$)|^google$/ },
-  { label: "Facebook", test: /facebook|^fb$|^m\.facebook|^l\.facebook|^lm\.facebook/ },
-  { label: "WhatsApp", test: /whatsapp|^wa\.me$|^l\.wl\.co$/ },
-  { label: "Instagram", test: /instagram/ },
-  { label: "X / Twitter", test: /^t\.co$|twitter|^x\.com$/ },
-  { label: "Telegram", test: /telegram|^t\.me$/ },
-  { label: "YouTube", test: /youtube/ },
-  { label: "Bing", test: /bing/ },
+  { label: "Google", test: /^(?:google|(?:[a-z0-9-]+\.)*google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2}))$/ },
+  { label: "Facebook", test: /^(?:fb|facebook|(?:[a-z0-9-]+\.)*facebook\.com)$/ },
+  { label: "WhatsApp", test: /^(?:whatsapp|(?:[a-z0-9-]+\.)*whatsapp\.com|wa\.me|l\.wl\.co)$/ },
+  { label: "Instagram", test: /^(?:ig|instagram|(?:[a-z0-9-]+\.)*instagram\.com)$/ },
+  { label: "X / Twitter", test: /^(?:t\.co|twitter|(?:[a-z0-9-]+\.)*(?:twitter|x)\.com)$/ },
+  { label: "Telegram", test: /^(?:telegram|telegram\.org|t\.me)$/ },
+  { label: "YouTube", test: /^(?:youtube|youtu\.be|(?:[a-z0-9-]+\.)*youtube\.com)$/ },
+  { label: "Bing", test: /^(?:bing|(?:[a-z0-9-]+\.)*bing\.com)$/ },
+  { label: "Zenodo", test: /^(?:zenodo|(?:[a-z0-9-]+\.)*zenodo\.org)$/ },
   { label: "غير محدد", test: /^\(not set\)$/ },
 ];
 
