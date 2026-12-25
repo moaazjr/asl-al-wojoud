@@ -1,3 +1,4 @@
+import { PrivacyControl } from "@/components/analytics/measurement";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { siteConfig } from "@/data/site";
@@ -44,6 +45,7 @@ export async function Footer() {
               </Link>{" "}
               — {siteConfig.attributionPlace} {siteConfig.attributionYear}
             </p>
+            <PrivacyControl />
           </div>
 
           <nav aria-label="الفهرس">

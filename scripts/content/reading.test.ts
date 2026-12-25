@@ -56,3 +56,52 @@ test("dotted section numbers support both Arabic digit sets without matching tex
     assert.equal(sectionNumber(q), undefined);
   }
 });
+
+import { measurable, sessionReady, setVerified } from "../../lib/session-measurement";
+
+test("measurement requires a verified guest or reader and stops on invalidation", () => {
+  assert.equal(sessionReady(), false);
+  for (const account of [undefined, {}, {role: "user"}, {role: "admin", id: "1"}, {role: "other", id: "2"}]) {
+    assert.equal(measurable(account), false);
+  }
+  assert.equal(measurable(null, true), false);
+  assert.equal(measurable(null), true);
+  assert.equal(measurable({role: "user", id: "1"}, true), true);
+  setVerified(true);
+  assert.equal(sessionReady(), true);
+  setVerified(false);
+  assert.equal(sessionReady(), false);
+});
+
+test("GA4 requires explicit, distinct destinations", async () => {
+  const { measurementId, official } = await import("../../lib/analytics-environment");
+  const live = "G-EXAMPLE123";
+  assert.equal(measurementId("production", official, "", ""), "");
+  assert.equal(measurementId("production", official, "", live), live);
+  assert.equal(measurementId("preview", "preview.test", live, live), "");
+  assert.equal(measurementId("preview", "preview.test", "G-EXAMPLE456", live), "G-EXAMPLE456");
+  assert.equal(measurementId("production", "preview.test", "", live), "");
+});
+
+test("forwarding trust ends at the first untrusted hop from the protected edge", async () => {
+  const { proxyAddress } = await import("../../lib/rate-limit");
+  const read = (ip: string, trust = "10.0.0.0/8") => proxyAddress(new Headers({"x-forwarded-for":ip}),trust,false);
+  assert.equal(read("192.0.2.1, 198.51.100.1, 10.1.1.1"), "198.51.100.1");
+  assert.equal(read("192.0.2.1", ""), "unknown");
+  assert.equal(read("192.0.2.1, invalid"), "unknown");
+  assert.equal(read("::ffff:192.0.2.1", "edge"), "192.0.2.1");
+  assert.equal(proxyAddress(new Headers(), "edge", false), "unknown");
+  assert.equal(proxyAddress(new Headers({"x-forwarded-for":"192.0.2.1","x-vercel-forwarded-for":"2001:db8::1"}),"",true),"2001:db8::1");
+});
+
+test("edge keeps a single quota per observed peer and separates readers", async () => {
+  const { proxyAddress, rateLimit } = await import("../../lib/rate-limit");
+  const hit = (chain: string) => {
+    const ip = proxyAddress(new Headers({"x-forwarded-for":chain}), "edge", false);
+    return rateLimit("edge-test:" + ip, 2, 60000).ok;
+  };
+  assert.equal(hit("192.0.2.1"), true);
+  assert.equal(hit("198.51.100.2, 192.0.2.1"), true);
+  assert.equal(hit("198.51.100.3, 192.0.2.1"), false);
+  assert.equal(hit("192.0.2.2"), true);
+});
