@@ -12,6 +12,13 @@
 | **الفهرسة** | `index, follow` مع sitemap | Vercel يضيف `X-Robots-Tag: noindex, nofollow, noarchive` تلقائيًا، وتحقّقنا منه في 2026-12-25 | — |
 | **الحماية** | عام | **محمي بتسجيل دخول Vercel**، باستثناء رابط PR #8 وحده (Deployment Protection Exception) | — |
 
+## إعدادات البناء
+
+- **Vercel Install Command:** `npm install && npx prisma generate`. حتى 2026-12-25 كان ينتهي بـ `npx prisma db push` الذي غيّر قاعدة الإنتاج؛ لا يُعاد أبدًا.
+- **Coolify Install Command:** `npm install && npx prisma generate`.
+- **متغيرات المعاينة الإضافية (Preview فقط):** `NEXT_PUBLIC_ANALYTICS_ENV=preview`، و`NEXT_PUBLIC_GA4_ID` للمقارنة، و`NEXT_PUBLIC_PREVIEW_GA4_ID=G-030WK3P1LQ` (خاصية الاختبار 571618186)، و`NEXT_PUBLIC_SITE_URL` لأصل معاينة PR #8، و`NEXT_PUBLIC_READING_METRICS=1` و`READING_METRICS=1`. و`NEXT_PUBLIC_GA_OPT_IN` غير مضبوط.
+- **حسابات اختبار المعاينة:** `preview-admin@example.test` و`preview-reader@example.test`، أُنشئت بسكربت Codex الآمن، وكلمتا المرور لدى معاذ خارج المستودع.
+
 ## متغيرات البيئة (الأسماء فقط)
 
 | المتغير | الإنتاج (Coolify) | المعاينة (Vercel Preview) | ملاحظة |
