@@ -41,6 +41,7 @@ function escapeHtml(value: string): string {
 }
 
 function gmailUser(): string {
+  if (process.env.VERCEL_ENV === "preview" || process.env.NEXT_PUBLIC_ANALYTICS_ENV === "preview") return "";
   return process.env.GMAIL_USER?.trim() ?? "";
 }
 

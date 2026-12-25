@@ -17,7 +17,6 @@
     "check": "npm run content:validate && npm run test:reading && npm run typecheck && npm run lint",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "db:push": "prisma db push",
     "admin:reset": "tsx scripts/reset-admin.ts"
   },
   "dependencies": {

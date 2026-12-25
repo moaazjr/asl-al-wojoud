@@ -4,7 +4,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { sessionReady, subscribeSession } from "@/lib/session-measurement";
 import { consentKey, preference, publicPath, gaEnabled, localEnabled } from "@/lib/measurement";
-import { GA4_MEASUREMENT_ID as id, trackEvent } from "@/lib/gtag";
+import { destination, trackEvent } from "@/lib/gtag";
 
 function subscribe(update: () => void) {
   window.addEventListener("storage", update);
@@ -26,13 +26,15 @@ export function Measurement() {
   const path = usePathname();
   const choice = useSyncExternalStore(subscribe, preference, () => "pending");
   const eligible = ready && publicPath(path);
-  const google = eligible && gaEnabled && ["google", "both"].includes(choice);
+  const id = typeof window === "undefined" ? "" : destination();
+  const google = eligible && !!id && gaEnabled && ["google", "both"].includes(choice);
   const last = useRef("");
   useEffect(() => subscribeSession(() => {
     if (!sessionReady()) Reflect.set(window, "ga-disable-" + id, true);
-  }), []);
+  }), [id]);
 
   useEffect(() => {
+    if (!id) return;
     Reflect.set(window, "ga-disable-" + id, !google || !sessionReady());
     if (!google || !sessionReady()) {
       if (sessionReady()) last.current = "";
@@ -66,16 +68,16 @@ export function Measurement() {
     last.current = path;
     trackEvent("page_view");
     if (/^\/[0-8]\//.test(path)) trackEvent("chapter_open");
-  }, [path, google]);
+  }, [path, google, id]);
 
-  if (!eligible || choice || !(localEnabled || gaEnabled)) return null;
+  if (!eligible || choice || !(localEnabled || (gaEnabled && id))) return null;
   return (
     <aside aria-label="خصوصية القياس" className="border-b border-line bg-card p-4 text-center text-sm text-ink">
       <p>القياس اختياري. يحسب الموقع وقت التفاعل وطلبات التحميل والحملات ومواضع النسخ المجمّعة دون قراءة الحافظة. اختيار Google يتيح له قياس الزيارات باستخدام ملفات تعريف الارتباط. يمكنك سحب الموافقة من التذييل.</p>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
         {localEnabled && <button className="rounded border border-line p-2" onClick={() => save("local")}>قياس محلي فقط</button>}
-        {gaEnabled && <button className="rounded border border-line p-2" onClick={() => save("google")}>Google فقط</button>}
-        {localEnabled && gaEnabled && <button className="rounded border border-line p-2" onClick={() => save("both")}>السماح بالاثنين</button>}
+        {gaEnabled && id && <button className="rounded border border-line p-2" onClick={() => save("google")}>Google فقط</button>}
+        {localEnabled && gaEnabled && id && <button className="rounded border border-line p-2" onClick={() => save("both")}>السماح بالاثنين</button>}
         <button className="rounded border border-line p-2" onClick={() => save("none")}>رفض القياس</button>
       </div>
     </aside>

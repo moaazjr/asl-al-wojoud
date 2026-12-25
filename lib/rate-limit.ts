@@ -1,3 +1,4 @@
+import { isIP, BlockList, SocketAddress } from "node:net";
 type Bucket = { hits: number[]; ttl: number };
 
 const buckets = new Map<string, Bucket>();
@@ -41,15 +42,33 @@ export function rateLimit(
   return { ok: true, retryAfterSeconds: 0 };
 }
 
-export function clientIp(req: Request): string {
-  const forwarded = req.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
+export function proxyAddress(headers: Headers, trusted: string, vercel: boolean) {
+  const unknown = "unknown";
+  const raw = headers.get(vercel ? "x-vercel-forwarded-for" : "x-forwarded-for");
+  if (!raw || raw.length > 1024 || (!vercel && !trusted)) return unknown;
+  const chain = raw.split(",").map(value => value.trim());
+  if (chain.length > 16 || (vercel && chain.length !== 1)) return unknown;
+  const proxies = new BlockList();
+  try {
+    if (!vercel) for (const range of trusted.split(",")) {
+      if (range === "edge") continue;
+      const [address, bits, extra] = range.trim().split("/");
+      if (extra !== undefined || !isIP(address) || !/^[1-9]\d*$/.test(bits)) return unknown;
+      proxies.addSubnet(address, Number(bits), isIP(address) === 6 ? "ipv6" : "ipv4");
+    }
+    for (const address of chain.reverse()) {
+      if (!isIP(address) || address.includes("%")) return unknown;
+      const family = isIP(address) === 6 ? "ipv6" : "ipv4";
+      if (!proxies.check(address, family)) {
+        return new SocketAddress({ address, family }).address.replace(/^::ffff:(?=\d+\.)/, "");
+      }
+    }
+  } catch {
+    return unknown;
   }
-  return (
-    req.headers.get("x-real-ip") ??
-    req.headers.get("cf-connecting-ip") ??
-    "unknown"
-  );
+  return unknown;
+}
+
+export function clientIp(req: Request): string {
+  return proxyAddress(req.headers, process.env.TRUSTED_XFF_PROXIES ?? "", process.env.VERCEL === "1");
 }
