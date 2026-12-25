@@ -22,5 +22,4 @@ INSERT INTO "Question" ("id", "name", "email", "chapter", "text", "isRead", "cre
 INSERT INTO "Notification" ("id", "userId", "type", "discussionId", "sectionId", "sectionTitle", "text", "read", "createdAt") VALUES
   ('n_1', 'u_reader', 'reply', 'd_1', '5/5-9', 'مبحث تجريبي', 'إشعار تجريبي', false, '2026-01-04T12:00:01Z');
 
-INSERT INTO "SiteSetting" ("id", "commentsEnabled", "lockedSections", "updatedAt") VALUES
-  ('singleton', true, ARRAY['7/7-1'], '2026-01-07T10:00:00Z');
+UPDATE "SiteSetting" SET "lockedSections" = ARRAY['7/7-1'], "updatedAt" = '2026-01-07T10:00:00Z' WHERE "id" = 'singleton';
