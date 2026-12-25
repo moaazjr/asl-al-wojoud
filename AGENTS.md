@@ -1,13 +1,11 @@
 <!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
+## This is NOT the Next.js you know
 
-Key Next.js 16 changes already verified for this project:
-- `params` and `searchParams` in pages/layouts are **Promises** — must `await` them.
-- Global `PageProps<'/route'>` / `LayoutProps<'/route'>` type helpers exist (no import needed).
-- Tailwind v4: `@import "tailwindcss"` + `@theme inline` for tokens; class dark mode via `@custom-variant dark (&:where(.dark, .dark *))`.
-- `tw-animate-css` replaces `tailwindcss-animate` for Radix/shadcn data-state animations.
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
 <!-- END:nextjs-agent-rules -->
 
 # Project: أصل الوجود (Asl Al-Wujud)
@@ -115,6 +113,14 @@ Word or PDF files are **not** generated. The downloadable PDF is `public/downloa
 8. Commit the DOCX, `data/generated/*`, `public/search-docs.json` and the edit file with a message that names the sections and the reason. Open a **draft** pull request only when the user allows it; paste the change summary and the validation result into its description and mention that the PDF is not updated.
 9. Never merge, never enable auto-merge, never push to `main`, never deploy. Publishing happens only when the author approves and merges.
 
+## Operations (backups, environments, deploys)
+
+- `docs/ops/` is the source of truth for infrastructure: backups and restore, environments and access, deploy and rollback checklist, security review, and the PR 7 migration reconciliation.
+- Databases: production is the Neon branch `production`; Vercel previews use the Neon branch `preview` (schema only, no real user data). Never point a local or preview environment at production, and never use `prisma db push`.
+- Migrations must be additive. Production already contains the PR 7 tables `ReadingMetric` and `MetricReceipt` without a migration record; reconcile with `prisma migrate resolve --applied 20261221000000_reading_metrics` (after a fresh backup and author approval), never by dropping or recreating them.
+- Before any deploy or production migration, run the "Database backup" workflow manually and follow `docs/ops/deploy-rollback.md`.
+- Branch ownership: `codex/*` belongs to Codex, `ops/*` to Claude Code. Do not commit to another agent's branch; propose changes in a PR comment or a separate branch.
+
 ## Safety rules for agents
 
 - Do not use production secrets. The build needs only the placeholder variables in `.env.example` and CI (`NEXT_PUBLIC_DATA_BACKEND=prisma`, `NEXT_PUBLIC_SITE_URL`, a dummy `DATABASE_URL`). Never ask for or store tokens or passwords in the repository or in chat.
@@ -138,3 +144,11 @@ Word or PDF files are **not** generated. The downloadable PDF is `public/downloa
 - Server Components by default; mark interactive islands with `"use client"`.
 - React 19 hook rules are strict; avoid `setState` inside `useEffect`.
 - `lib/content.ts` is server-only (reads generated JSON via `fs`).
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
