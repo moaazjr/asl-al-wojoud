@@ -51,10 +51,10 @@ export async function schemaSnapshot(client) {
     "SELECT t.typname, e.enumlabel, e.enumsortorder FROM pg_type t JOIN pg_enum e ON e.enumtypid=t.oid JOIN pg_namespace n ON n.oid=t.typnamespace WHERE n.nspname='public' ORDER BY t.typname COLLATE \"C\", e.enumsortorder",
   )).rows.map((r) => ({ ...r, enumsortorder: Number(r.enumsortorder) }));
   const constraints = (await client.query(
-    "SELECT conrelid::regclass::text AS table_name, conname, contype, pg_get_constraintdef(c.oid) AS def FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='public' AND contype <> 'n' ORDER BY 1 COLLATE \"C\", 2 COLLATE \"C\"",
+    "SELECT conrelid::regclass::text AS table_name, conname, contype, pg_get_constraintdef(c.oid) AS def FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace WHERE n.nspname='public' AND contype <> 'n' ORDER BY 1, 2",
   )).rows;
   const indexes = (await client.query(
-    "SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY 1 COLLATE \"C\", 2 COLLATE \"C\"",
+    "SELECT tablename, indexname, indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY 1, 2",
   )).rows;
   const stable = (list) => list.map((x) => JSON.stringify(x)).sort().map((x) => JSON.parse(x));
   return { columns: stable(columns), enums: stable(enums), constraints: stable(constraints), indexes: stable(indexes) };
