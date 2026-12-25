@@ -1,3 +1,4 @@
+import { PrismaNeon } from "@prisma/adapter-neon";
 import { randomBytes, scryptSync } from "node:crypto";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -27,7 +28,7 @@ async function verifiedTarget() {
     return response.json();
   }
   const info = (await get("branches/" + branch)).branch;
-  if (info.id !== branch || info.name !== "preview" || info.default !== false || info.protected) throw new Error();
+  if (info.id !== branch || info.name !== "preview" || info.default !== false || info.protected !== false) throw new Error();
   const endpoint = (await get("endpoints/" + url.hostname.split(".")[0])).endpoint;
   if (endpoint.branch_id !== branch || endpoint.host !== url.hostname || endpoint.type !== "read_write") throw new Error();
   return url.href;
@@ -43,7 +44,12 @@ async function main() {
       passwordHash: salt + ":" + scryptSync(password, salt, 64).toString("hex") };
   });
   if (users[0].email === users[1].email || process.env.PREVIEW_ADMIN_PASSWORD === process.env.PREVIEW_USER_PASSWORD) throw new Error();
-  const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: await verifiedTarget() }) });
+  const connectionString = await verifiedTarget();
+  const driver = process.env.DATABASE_DRIVER || "pg";
+  if (driver !== "pg" && driver !== "neon-ws") throw new Error();
+  if (driver === "neon-ws" && !new URL(connectionString).hostname.endsWith(".neon.tech")) throw new Error();
+  const adapter = driver === "neon-ws" ? new PrismaNeon({ connectionString }) : new PrismaPg({ connectionString });
+  const client = new PrismaClient({ adapter });
   try {
     await client.$transaction(async tx => {
       if (await tx.user.count({ where: { NOT: { email: { endsWith: "@example.test" } } } })) throw new Error();

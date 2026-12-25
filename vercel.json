@@ -1,0 +1,4 @@
+{
+  "installCommand": "node scripts/ops/check-build.mjs && npm ci && npx prisma generate",
+  "buildCommand": "npm run build"
+}

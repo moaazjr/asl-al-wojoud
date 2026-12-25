@@ -31,6 +31,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      - run: node scripts/ops/check-build.mjs
+
       - run: npm ci
 
       - run: npx prisma generate
