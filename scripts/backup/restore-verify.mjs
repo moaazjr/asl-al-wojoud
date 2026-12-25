@@ -62,6 +62,19 @@ const missing = tables.filter((t) => !targetTables.includes(t));
 const extra = targetTables.filter((t) => !tables.includes(t));
 const targetSchema = await schemaSnapshot(client);
 const schemaMatches = JSON.stringify(targetSchema) === JSON.stringify(backupSchema);
+if (!schemaMatches) {
+  for (const part of Object.keys(backupSchema)) {
+    const a = (backupSchema[part] ?? []).map((x) => JSON.stringify(x));
+    const b = (targetSchema[part] ?? []).map((x) => JSON.stringify(x));
+    const onlyBackup = a.filter((x) => !b.includes(x));
+    const onlyTarget = b.filter((x) => !a.includes(x));
+    if (onlyBackup.length || onlyTarget.length) {
+      console.log(`schema part "${part}" differs`);
+      for (const x of onlyBackup.slice(0, 10)) console.log("  only in backup:", x);
+      for (const x of onlyTarget.slice(0, 10)) console.log("  only in restore:", x);
+    }
+  }
+}
 
 let ok = missing.length === 0 && extra.length === 0 && schemaMatches;
 const report = {};
