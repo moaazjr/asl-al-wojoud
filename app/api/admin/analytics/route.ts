@@ -1,3 +1,4 @@
+import { canPreviewReports, previewAnalytics } from "@/lib/metrics/demo";
 import type { NextRequest } from "next/server";
 import { errorResponse, requireAdmin } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
@@ -64,6 +65,18 @@ export async function GET(request: NextRequest) {
   const period = resolvePeriod(params.get("range"), params.get("start"), params.get("end"));
   if ("error" in period) return errorResponse(period.error, 400);
 
+  const headers = { "Cache-Control": "private, no-store" };
+  const demo = params.get("demo") === "1";
+  if (demo && !canPreviewReports()) return errorResponse("غير متاح", 404);
+  if (params.get("source") === "comments") {
+    try {
+      const comments = demo ? previewAnalytics(period).comments : await loadCommentStats(period);
+      return Response.json({ comments }, { headers });
+    } catch {
+      return errorResponse("تعذّر تحميل التعليقات", 503);
+    }
+  }
+  if (demo) return Response.json(previewAnalytics(period), { headers });
   const fresh = params.get("fresh") === "1";
 
   const [ga4, comments] = await Promise.all([
@@ -71,7 +84,7 @@ export async function GET(request: NextRequest) {
       console.error("[analytics] GA4 failed", err);
       return { state: "error", message: "تعذّر جلب بيانات Google Analytics." } as const;
     }),
-    loadCommentStats(period).then(
+    params.get("source") === "ga4" ? { value: null } : loadCommentStats(period).then(
       (value) => ({ value }),
       (err: unknown) => {
         console.error("[analytics] comment stats failed", err);
@@ -85,7 +98,7 @@ export async function GET(request: NextRequest) {
     generatedAt: new Date().toISOString(),
     ga4,
     comments: comments.value,
-    ...(comments.value ? {} : { commentsError: "تعذّر تحميل إحصاءات التعليقات من قاعدة البيانات." }),
+    ...(comments.value || params.get("source") === "ga4" ? {} : { commentsError: "تعذّر تحميل إحصاءات التعليقات من قاعدة البيانات." }),
   };
 
   return Response.json(body, { headers: { "Cache-Control": "no-store" } });

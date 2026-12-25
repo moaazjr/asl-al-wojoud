@@ -105,7 +105,7 @@ function Quotes({ data }: { data: Snapshot }) {
   </>;
 }
 
-function Panel({ data }: { data: Snapshot }) {
+function Panel({ data, demo }: { data: Snapshot; demo: boolean }) {
   const [tab, setTab] = useState<number>(0);
   const { totals, labels } = data;
   function cards(keys: string[]) {
@@ -119,10 +119,11 @@ function Panel({ data }: { data: Snapshot }) {
   return <section className="min-w-0 space-y-4 rounded-2xl border border-line bg-card p-4 text-sm leading-loose text-ink sm:p-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-amiri text-2xl font-bold">التفاعل مع الكتاب</h2>
-      <a className="rounded-lg bg-accent px-4 py-2 text-paper" download={`reading-${data.period.startDate}-${data.period.endDate}.xlsx`} href={"data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64," + data.excel}>تصدير القياس المحلي · Excel</a>
+      <a className="rounded-lg bg-accent px-4 py-2 text-paper" download={`${demo ? "demo-" : ""}reading-${data.period.startDate}-${data.period.endDate}.xlsx`} href={"data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64," + data.excel}>تصدير القياس المحلي · Excel</a>
     </header>
     <p className="text-xs text-ink-soft">قياس محلي بموافقة القارئ · أول تسجيل لهذا الإصدار {data.first ?? "غير متاح"} · جُلب {new Date(data.generated).toLocaleString("ar", {timeZone:"Asia/Damascus"})} بتوقيت دمشق</p>
     <p>الفترة المعروضة وملف Excel　<bdi>{data.period.startDate}</bdi> — <bdi>{data.period.endDate}</bdi></p>
+    {!Object.keys(totals).length && <p role="status">لا توجد أحداث محلية مسجّلة لهذه الفترة.</p>}
     <p>هذه السلسلة مستقلة عن GA4. الفترات السابقة للتفعيل والقيم غير المرصودة تظهر غير متاحة. لا تُجمع السلسلتان.</p>
     <div className="flex flex-wrap gap-2">
       {panels.map((label,i) => <button key={label} aria-pressed={tab === i} onClick={() => setTab(i)}
@@ -155,20 +156,21 @@ function Panel({ data }: { data: Snapshot }) {
   </section>;
 }
 
-export function ReadingPanel({ period }: { period: AnalyticsPeriod }) {
+export function ReadingPanel({ period, demo }: { period: AnalyticsPeriod; demo: boolean }) {
   const [data, setData] = useState<Snapshot | null>(null);
   const [failed, setFailed] = useState(false);
-  const url = "/api/admin/reading?start=" + period.startDate + "&end=" + period.endDate;
+  const url = "/api/admin/reading?start=" + period.startDate + "&end=" + period.endDate + (demo ? "&demo=1" : "");
   useEffect(() => {
     const controller = new AbortController();
+    const timer = setTimeout(() => { controller.abort(); setFailed(true); }, 30000);
     fetch(url, { cache: "no-store", signal: controller.signal }).then(async r => {
       if (!r.ok) throw new Error();
       const report = await r.json();
       if (report.period.startDate !== period.startDate || report.period.endDate !== period.endDate || !report.excel) throw new Error();
       if (!controller.signal.aborted) setData(report);
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); }).finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [url, period.startDate, period.endDate]);
   if (failed) return <p role="status">القياس المحلي غير متاح حاليًا. تحقق من التفعيل واتصال قاعدة البيانات.</p>;
-  return data ? <Panel data={data} /> : <p>جارٍ جلب القياس المحلي…</p>;
+  return data ? <Panel data={data} demo={demo} /> : <p>جارٍ جلب القياس المحلي…</p>;
 }

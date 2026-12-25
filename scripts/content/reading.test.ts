@@ -196,3 +196,19 @@ test("edge keeps a single quota per observed peer and separates readers", async 
   assert.equal(hit("198.51.100.3, 192.0.2.1"), false);
   assert.equal(hit("192.0.2.2"), true);
 });
+
+test("preview reports cover legacy and local metrics without mixing production", async () => {
+  const { previewAnalytics, previewReading, canPreviewReports } = await import("../../lib/metrics/demo");
+  const period = { startDate: "2026-12-01", endDate: "2026-12-07", key: "custom" } as const;
+  const report = previewAnalytics(period);
+  assert.equal(canPreviewReports(), process.env.VERCEL_ENV === "preview" && process.env.NEXT_PUBLIC_ANALYTICS_ENV === "preview");
+  assert.equal(report.ga4.state, "ok");
+  assert.equal(report.ga4.data.daily.length,7);
+  assert.equal(report.comments?.daily.length,7);
+  for (const list of [report.ga4.data.topPages,report.ga4.data.topSections,report.ga4.data.topChapters,report.ga4.data.countries,report.ga4.data.sources,report.ga4.data.rawSources]) assert.ok(list.length);
+  const local = previewReading(period);
+  assert.equal(local.series.length,7);
+  assert.equal(local.quotes.length,3);
+  assert.equal(local.totals.selection,local.quotes.reduce((sum,q)=>sum+q.amount,0));
+  assert.ok(Object.values(local.totals).every(Number.isFinite));
+});

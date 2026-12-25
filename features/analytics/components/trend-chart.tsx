@@ -25,12 +25,14 @@ export function TrendChart({
   title,
   data,
   tone = "default",
+  sumLabel,
   formatValue = defaultFormat,
   className,
 }: {
   title: string;
   data: { date: string; value: number }[];
   tone?: Tone;
+  sumLabel?: string;
   formatValue?: (value: number) => string;
   className?: string;
 }) {
@@ -68,7 +70,7 @@ export function TrendChart({
     <div className={cn("rounded-2xl border border-line bg-card p-4 shadow-soft", className)}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="font-kufi text-sm font-semibold text-ink">{title}</h3>
-        <span className="font-amiri text-xl font-bold text-ink">{formatValue(total)}</span>
+        <span className="font-amiri text-xl font-bold text-ink">{sumLabel && <small className="font-kufi text-xs">{sumLabel} </small>}{formatValue(total)}</span>
       </div>
       <p className="mt-0.5 h-4 font-kufi text-[0.7rem] text-ink-faint" aria-live="polite">
         {active ? `${formatDay(active.date)}: ${formatValue(active.value)}` : data.length > 0

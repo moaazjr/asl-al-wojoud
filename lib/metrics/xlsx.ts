@@ -21,11 +21,11 @@ function sheet(rows: Cell[][]) {
   return '<worksheet xmlns="' + main + '"><sheetViews><sheetView workbookViewId="0" rightToLeft="1"/></sheetViews><cols><col min="1" max="12" width="26" customWidth="1"/></cols><sheetData>' + data + "</sheetData></worksheet>";
 }
 
-export function workbook(r: ReadingReport) {
+export function workbook(r: ReadingReport, demo = false) {
   const tabs: Record<string, Cell[][]> = {
     "المؤشرات": [
       ["بدء الفترة", r.period.startDate], ["نهايتها", r.period.endDate], ["إصدار المتن",r.edition],
-      ["مصدر البيانات", "القياس المحلي الاختياري"], ["أول تسجيل", r.first], ["وقت الجلب", r.generated],
+      ["مصدر البيانات", demo ? "بيانات اصطناعية للتجربة" : "القياس المحلي الاختياري"], ["أول تسجيل", r.first], ["وقت الجلب", r.generated],
       ["بداية المقارنة",r.previous.gte], ["نهاية المقارنة غير شاملة",r.previous.lt],
       ["المؤشر","الحالي","السابق"], ...Object.entries(r.labels).map(([k,v]) => [v, r.totals[k], r.prior[k]]),
     ],
