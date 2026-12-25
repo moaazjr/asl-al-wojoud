@@ -89,3 +89,24 @@ test("measurement requires a verified guest or reader and stops on invalidation"
   setVerified(false);
   assert.equal(sessionReady(), false);
 });
+
+test("GA4 requires explicit, distinct destinations", async () => {
+  const { measurementId, official } = await import("../../lib/analytics-environment");
+  const live = "G-EXAMPLE123";
+  assert.equal(measurementId("production", official, "", ""), "");
+  assert.equal(measurementId("production", official, "", live), live);
+  assert.equal(measurementId("preview", "preview.test", live, live), "");
+  assert.equal(measurementId("preview", "preview.test", "G-EXAMPLE456", live), "G-EXAMPLE456");
+  assert.equal(measurementId("production", "preview.test", "", live), "");
+});
+
+test("forwarding trust ends at the first untrusted hop from the protected edge", async () => {
+  const { proxyAddress } = await import("../../lib/rate-limit");
+  const read = (ip: string, trust = "10.0.0.0/8") => proxyAddress(new Headers({"x-forwarded-for":ip}),trust,false);
+  assert.equal(read("192.0.2.1, 198.51.100.1, 10.1.1.1"), "198.51.100.1");
+  assert.equal(read("192.0.2.1", ""), "unknown");
+  assert.equal(read("192.0.2.1, invalid"), "unknown");
+  assert.equal(read("::ffff:192.0.2.1", "edge"), "192.0.2.1");
+  assert.equal(proxyAddress(new Headers(), "edge", false), "unknown");
+  assert.equal(proxyAddress(new Headers({"x-forwarded-for":"192.0.2.1","x-vercel-forwarded-for":"2001:db8::1"}),"",true),"2001:db8::1");
+});
