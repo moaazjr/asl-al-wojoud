@@ -117,7 +117,7 @@ Word or PDF files are **not** generated. The downloadable PDF is `public/downloa
 
 - `docs/ops/` is the source of truth for infrastructure: backups and restore, environments and access, deploy and rollback checklist, security review, and the PR 7 migration reconciliation.
 - Databases: production is the Neon branch `production`; Vercel previews use the Neon branch `preview` (schema only, no real user data). Never point a local or preview environment at production, and never use `prisma db push`.
-- Migrations must be additive. Production already contains the PR 7 tables `ReadingMetric` and `MetricReceipt` without a migration record; reconcile with `prisma migrate resolve --applied 20261221000000_reading_metrics` (after a fresh backup and author approval), never by dropping or recreating them.
+- Migrations must be additive. The PR 7 tables `ReadingMetric` and `MetricReceipt` existed on production without a migration record until 2026-12-25, when they were found dropped (they were empty). Before deploying PR 7, re-check production read-only: if the tables are absent and `_prisma_migrations` has no `20261221000000_reading_metrics` row, apply it with plain `prisma migrate deploy`; only if they exist again use `migrate resolve --applied`. See `docs/ops/pr7-migration-reconciliation.md`.
 - Before any deploy or production migration, run the "Database backup" workflow manually and follow `docs/ops/deploy-rollback.md`.
 - Branch ownership: `codex/*` belongs to Codex, `ops/*` to Claude Code. Do not commit to another agent's branch; propose changes in a PR comment or a separate branch.
 
