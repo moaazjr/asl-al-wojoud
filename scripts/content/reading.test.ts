@@ -93,3 +93,15 @@ test("forwarding trust ends at the first untrusted hop from the protected edge",
   assert.equal(proxyAddress(new Headers(), "edge", false), "unknown");
   assert.equal(proxyAddress(new Headers({"x-forwarded-for":"192.0.2.1","x-vercel-forwarded-for":"2001:db8::1"}),"",true),"2001:db8::1");
 });
+
+test("edge keeps a single quota per observed peer and separates readers", async () => {
+  const { proxyAddress, rateLimit } = await import("../../lib/rate-limit");
+  const hit = (chain: string) => {
+    const ip = proxyAddress(new Headers({"x-forwarded-for":chain}), "edge", false);
+    return rateLimit("edge-test:" + ip, 2, 60000).ok;
+  };
+  assert.equal(hit("192.0.2.1"), true);
+  assert.equal(hit("198.51.100.2, 192.0.2.1"), true);
+  assert.equal(hit("198.51.100.3, 192.0.2.1"), false);
+  assert.equal(hit("192.0.2.2"), true);
+});
