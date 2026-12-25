@@ -68,6 +68,9 @@ if (!schemaMatches) {
     const b = (targetSchema[part] ?? []).map((x) => JSON.stringify(x));
     const onlyBackup = a.filter((x) => !b.includes(x));
     const onlyTarget = b.filter((x) => !a.includes(x));
+    if (!onlyBackup.length && !onlyTarget.length && a.join("\n") !== b.join("\n")) {
+      console.log(`schema part "${part}" has the same entries in a different order`);
+    }
     if (onlyBackup.length || onlyTarget.length) {
       console.log(`schema part "${part}" differs`);
       for (const x of onlyBackup.slice(0, 10)) console.log("  only in backup:", x);
