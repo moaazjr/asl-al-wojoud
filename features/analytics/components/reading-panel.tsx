@@ -45,7 +45,7 @@ function Ranking({ report }: { report: ReadingReport }) {
 }
 
 function Campaign({ row }: {row:ReadingReport["campaigns"][number]}) {
-  const {name,counts,info,code,source,medium,phases}=row;
+  const {name,counts,info,code,source,medium}=row;
   const [cost, setCost] = useState("");
   function price(divisor: number | undefined) {
     return cost && Number.isFinite(Number(cost)) && Number(cost) >= 0 && divisor
@@ -58,7 +58,6 @@ function Campaign({ row }: {row:ReadingReport["campaigns"][number]}) {
       <p>الحملة {info?.name ?? "غير متاح"} · <bdi>{info?.start ?? "غير متاح"}</bdi> — <bdi>{info?.end ?? "غير متاح"}</bdi></p>
       <p>ميزانية الحملة {display(info?.budget)} · الإنفاق الكلي {display(info?.spend)} {info?.currency}</p>
       <p>تكلفة الزيارة {display(row.costVisit)} · التفاعل {display(row.costReader)} · طلب التحويل {display(row.costRequest)} {info?.currency}</p>
-      {info && <p>زيارات المصدر كله ضمن الفترة، قبل الحملة {display(phases.before)} · أثناءها {display(phases.during)} · بعدها {display(phases.after)}. التزامن لا يثبت السببية.</p>}
     </>}
     <p>زيارات {display(counts.visit)} · متفاعلة {display(counts.reader)} · متابعة للأمام {display(counts.next)}</p>
     <p>نقرات {display(counts.downloadClick)} · طلبات تحويل {display(counts.downloadRequest)}</p>
@@ -174,8 +173,17 @@ function Panel({ data, demo }: { data: Snapshot; demo: boolean }) {
     {tab === 3 && <>
       {cards(["downloadClick","downloadRequest"])}
       <p>التكلفة المحسوبة تقتصر على حملة موثقة كاملة بمصدر واحد وفترة مغطاة. أعداد ما قبل الحملة وأثناءها وبعدها تصف زيارات المصدر، ولا تُجمع مع صفوف الحملة. لا نعدّ المصدر المجهول زيارة مباشرة. الطلب هو وصول المتصفح إلى مسار التحويل بعد نقرة موافق عليها، ولا يثبت اكتمال التنزيل. اكتمال التنزيل غير متاح. الإنفاق اليدوي للحساب المؤقت فقط ولا يُحفظ أو يُصدّر. المقام زيارات متفاعلة لا أشخاص فريدون.</p>
+      <h3 className="font-bold">الزيارات المنسوبة حسب الحملة والمصدر والوسيط</h3>
       <div className="grid gap-3 md:grid-cols-2">{data.campaigns.map(c => <Campaign key={c.key} row={c} />)}</div>
     </>}
+    {tab === 3 && data.sourceWindows.length > 0 && <section className={box}>
+      <h3 className="font-bold">حركة المصدر بأكمله حول الفترات الموثقة</h3>
+      <p>تضم كل نافذة زيارات المصدر من جميع الحملات وخارجها ضمن الأيام المختارة. لا تجمع النوافذ بعضها مع بعض أو مع بطاقات الحملات. التزامن لا يثبت السببية.</p>
+      {data.sourceWindows.map(w=><article key={[w.source,w.start,w.end].join("/")} className="mt-3 border-t border-line pt-2">
+        <strong><bdi>{w.source}</bdi> · <bdi>{w.start}</bdi> — <bdi>{w.end}</bdi></strong>
+        <p>قبل {display(w.phases.before)} · أثناء {display(w.phases.during)} · بعد {display(w.phases.after)}</p>
+      </article>)}
+    </section>}
     {tab === 4 && <>
       {cards(["search","noResults","toc","subject","sidebar"])}
       <SearchSummary data={data} />

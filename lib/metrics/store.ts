@@ -40,18 +40,19 @@ export async function recordMetric(event: NonNullable<ReturnType<typeof validate
   const { id, amount, ...key } = event;
   const receipt = (kind:string)=>createHash("sha256").update(kind + ":" + id).digest("hex");
   const digest = receipt(event.kind);
-  await prisma.$transaction(async tx => {
+  return prisma.$transaction(async tx => {
     if (event.kind==="searchOpen") {
       const source=await tx.metricReceipt.findUnique({where:{digest:receipt("search:"+key.span)}});
-      if (!source) return;
+      if (!source) return "unmatched";
       key.day=source.day;
     }
     const result = await tx.metricReceipt.createMany({ data: [{ digest, day: key.day }], skipDuplicates: true });
-    if (!result.count) return;
+    if (!result.count) return "duplicate";
     if (event.kind==="search" && key.span) await tx.metricReceipt.create({data:{digest:receipt("search:"+key.span),day:key.day}});
     await tx.readingMetric.upsert({
       where: { day_edition_kind_unit_campaign_span: key },
       create: { ...key, amount }, update: { amount: { increment: amount } },
     });
+    return "recorded";
   });
 }

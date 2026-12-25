@@ -92,7 +92,7 @@ function isRetryable(error: unknown): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function run(label: string, request: ReportRequest): Promise<RunResult> {
+async function runReport(label: string, request: ReportRequest): Promise<RunResult> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
@@ -234,6 +234,27 @@ async function fetchGa4Uncached(
   if (!fresh && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
   const { propertyId } = env();
+  const value=await collectReports(period,propertyId,runReport,readRealtime);
+  if (value.state==="ok" && !value.data.partialFailures.length) cache.set(cacheKey,{at:Date.now(),value});
+  return value;
+}
+
+async function readRealtime(property:string) {
+  return withSlot(() =>
+    getClient().runRealtimeReport(
+      { property, metrics: [{ name: "activeUsers" }], minuteRanges: [{ startMinutesAgo: 29, endMinutesAgo: 0 }] },
+      { timeout: 15_000 },
+    ),
+  )
+    .then(([rt]) => toNumber(rt.rows?.[0]?.metricValues?.[0]?.value))
+    .catch((error: unknown) => {
+      console.error("[ga4] realtime report failed:", describeError(error).detail);
+      return null;
+    });
+
+}
+
+export async function collectReports(period: AnalyticsPeriod, propertyId:string, run:typeof runReport, realtime:typeof readRealtime): Promise<Ga4Status> {
   const property = `properties/${propertyId}`;
   const dateRanges = [gaDateRange(period)];
   const eventFilter = {
@@ -326,17 +347,7 @@ async function fetchGa4Uncached(
       }))),
     ]);
 
-  const realtimeActiveUsers = await withSlot(() =>
-    getClient().runRealtimeReport(
-      { property, metrics: [{ name: "activeUsers" }], minuteRanges: [{ startMinutesAgo: 29, endMinutesAgo: 0 }] },
-      { timeout: 15_000 },
-    ),
-  )
-    .then(([rt]) => toNumber(rt.rows?.[0]?.metricValues?.[0]?.value))
-    .catch((error: unknown) => {
-      console.error("[ga4] realtime report failed:", describeError(error).detail);
-      return null;
-    });
+  const realtimeActiveUsers = await realtime(property);
 
   if (!overviewR.res && !visitorsR.res && !eventsR.res && !dailyR.res && !dailyEventsR.res && !pagesR.res && !sourcesR.res && !countriesR.res && !audienceR.some(r => r.res) && realtimeActiveUsers == null) {
     const { message, detail } = describeError(overviewR.error);
@@ -478,6 +489,6 @@ async function fetchGa4Uncached(
   };
 
   const value: Ga4Status = { state: "ok", data };
-  if (partialFailures.length === 0) cache.set(cacheKey, { at: Date.now(), value });
+
   return value;
 }

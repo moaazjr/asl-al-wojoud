@@ -1,4 +1,5 @@
 "use client";
+import { flushReading } from "@/lib/metrics/client";
 
 import { measurable, setVerified } from "@/lib/session-measurement";
 import * as React from "react";
@@ -69,7 +70,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) void refresh();
     };
-    const events = { online: refresh, offline: pause, focus: refresh, pagehide: pause };
+    const hide = () => { flushReading(); pause(); };
+    const events = { online: refresh, offline: pause, focus: refresh, pagehide: hide };
     for (const [key, handler] of Object.entries(events)) window.addEventListener(key, handler);
     window.addEventListener("storage", storage);
     window.addEventListener("pageshow", restore);

@@ -234,7 +234,9 @@ test("author review: calendar, audience totals, all levels and phase consistency
     for(const k of ["active","selection","full","seen","jump"]) assert.equal(rows.reduce((s,r)=>s+(r.counts[k]??0),0),report.totals[k]);
   }
   for(const c of report.campaigns.filter(c=>c.info)) {
-    assert.equal(Object.values(c.phases).reduce((a,b)=>a+b,0),report.sources.find(s=>s.key===c.source)?.counts.visit);
+    const window=report.sourceWindows.find(w=>w.source===c.source && w.start===c.info?.start && w.end===c.info?.end);
+    assert.ok(window);
+    assert.equal(Object.values(window.phases).reduce((a,b)=>a+b,0),report.sources.find(s=>s.key===c.source)?.counts.visit);
     assert.ok(c.costVisit);
   }
   const changes=Object.keys(report.totals).map(k=>Math.sign(report.totals[k]-report.prior[k]));

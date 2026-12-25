@@ -404,7 +404,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <StatCard
             label="نشطون خلال ٣٠ دقيقة"
-            value={data.realtimeActiveUsers == null ? "غير متاح" : fmt(data.realtimeActiveUsers)}
+            value={data.partialFailures.includes("realtime") || data.realtimeActiveUsers == null ? "غير متاح" : fmt(data.realtimeActiveUsers)}
             icon={Radio}
             tone="emerald"
             hint="قد تتأخر التحديثات ٥ دقائق"
@@ -424,7 +424,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
           <StatCard label="إجمالي المستخدمين في الفترة" value={summaryMissing ? "غير متاح" : fmt(overview.totalUsers)} icon={Users} />
           <StatCard label="الزوّار النشطون" value={summaryMissing ? "غير متاح" : fmt(overview.activeUsers)} icon={Users} tone="sky" />
           <StatCard label="زوّار جدد" value={summaryMissing ? "غير متاح" : fmt(overview.newUsers)} icon={UserPlus} tone="emerald" />
-          <StatCard label="متوسط التفاعل بالثواني للجلسة" value={data.engagementPerSession == null ? "غير متاح" : fmt(data.engagementPerSession)} icon={Activity} />
+          <StatCard label="متوسط التفاعل بالثواني للجلسة" value={summaryMissing || data.engagementPerSession == null ? "غير متاح" : fmt(data.engagementPerSession)} icon={Activity} />
           <StatCard label="الجلسات" value={summaryMissing ? "غير متاح" : fmt(overview.sessions)} icon={Activity} />
           <StatCard label="مشاهدات الصفحات" value={summaryMissing ? "غير متاح" : fmt(overview.screenPageViews)} icon={Eye} tone="amber" />
           <StatCard label="فتح صفحات القراءة" value={data.partialFailures.includes("events") ? "غير متاح" : fmt(overview.chapterOpen)} icon={BookOpenCheck} tone="emerald" hint="حدث chapter_open" />
@@ -444,14 +444,14 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
       <div className="grid gap-4 lg:grid-cols-2">
         <p className="text-xs text-ink-soft lg:col-span-2">يعتمد ترتيب صفحات القراءة على مسار الصفحة. راجع «القراءة» ثم «الوحدات والمباحث» لقياس ظهور المبحث ووقت القراءة داخله.</p>
         <p className="text-xs text-ink-soft lg:col-span-2">جلب GA4 بتوقيت دمشق {new Date(data.fetchedAt).toLocaleString("ar",{timeZone:"Asia/Damascus"})}. تُحجب المدن دون عشر جلسات. النسب محسوبة من الصفوف المعروضة. قد يتكرر الزائر في مجموع الأيام.</p>
-        {data.audience.map(item => <BreakdownList key={item.title} title={item.title + " · جلسات"} rows={item.rows}
+        {data.audience.map(item => <BreakdownList key={item.title} title={item.title + " · جلسات"} rows={item.unavailable ? [] : item.rows}
           emptyLabel={item.unavailable ? "غير متاح" : "لا توجد بيانات قابلة للعرض"} />)}
-        <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.sources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" showShare />
-        <BreakdownList title="النشطون حسب الدولة" rows={data.countries} emptyLabel={data.partialFailures.includes("countries") ? "غير متاح" : "لا توجد بيانات جغرافية بعد."} showShare />
-        <BreakdownList title="الأبواب والمقدّمات والخاتمة حسب المشاهدات" rows={data.topChapters} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات للأبواب بعد."} tone="emerald" />
-        <BreakdownList title="صفحات القراءة الأكثر مشاهدة · الفصول" rows={data.topSections} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات لصفحات القراءة بعد."} tone="emerald" />
-        <BreakdownList title="أكثر الصفحات زيارةً" rows={data.topPages} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات صفحات بعد."} tone="amber" />
-        <BreakdownList title="المصادر التفصيلية" rows={data.rawSources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" />
+        <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.partialFailures.includes("sources") ? [] : data.sources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" showShare />
+        <BreakdownList title="النشطون حسب الدولة" rows={data.partialFailures.includes("countries") ? [] : data.countries} emptyLabel={data.partialFailures.includes("countries") ? "غير متاح" : "لا توجد بيانات جغرافية بعد."} showShare />
+        <BreakdownList title="الأبواب والمقدّمات والخاتمة حسب المشاهدات" rows={data.partialFailures.includes("pages") ? [] : data.topChapters} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات للأبواب بعد."} tone="emerald" />
+        <BreakdownList title="صفحات القراءة الأكثر مشاهدة · الفصول" rows={data.partialFailures.includes("pages") ? [] : data.topSections} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات لصفحات القراءة بعد."} tone="emerald" />
+        <BreakdownList title="أكثر الصفحات زيارةً" rows={data.partialFailures.includes("pages") ? [] : data.topPages} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات صفحات بعد."} tone="amber" />
+        <BreakdownList title="المصادر التفصيلية" rows={data.partialFailures.includes("sources") ? [] : data.rawSources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" />
       </div>
     </div>
   );

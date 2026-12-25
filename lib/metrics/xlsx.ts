@@ -33,9 +33,12 @@ export function workbook(r: ReadingReport, demo = false) {
       ...r.quotes.map(q => [q.num,q.end,q.title,q.span,q.words,q.amount,excerpt(q.text),q.href])],
     "النسخ اليومي": [["اليوم","المبحث","النوع","النص","العدد","المسار"],
       ...r.quotes.flatMap(q => Object.entries(q.days).sort().map(([day,n]) => [day,q.num,q.category,excerpt(q.text),n,q.href]))],
-    "الحملات": [["رمز الحملة","اسم الحملة","المصدر","الوسيط","زيارات التبويب","زيارات متفاعلة","نقر التحميل","طلبات التحويل","بداية الحملة","نهاية الحملة","ميزانية الحملة","إنفاق الحملة","العملة","قبل · زيارات المصدر","أثناء · زيارات المصدر","بعد · زيارات المصدر","تكلفة الزيارة","تكلفة الزيارة المتفاعلة","تكلفة طلب التحويل"],
-      ...r.campaigns.map(c => [c.code||null,c.info?.name,c.source,c.medium,c.counts.visit,c.counts.reader,c.counts.downloadClick,c.counts.downloadRequest,c.info?.start,c.info?.end,c.info?.budget,c.info?.spend,c.info?.currency,c.phases.before,c.phases.during,c.phases.after,c.costVisit,c.costReader,c.costRequest])],
+    "الحملات": [["رمز الحملة","اسم الحملة","المصدر","الوسيط","زيارات التبويب","زيارات متفاعلة","نقر التحميل","طلبات التحويل","بداية الحملة","نهاية الحملة","ميزانية الحملة","إنفاق الحملة","العملة","تكلفة الزيارة","تكلفة الزيارة المتفاعلة","تكلفة طلب التحويل"],
+      ...r.campaigns.map(c => [c.code||null,c.info?.name,c.source,c.medium,c.counts.visit,c.counts.reader,c.counts.downloadClick,c.counts.downloadRequest,c.info?.start,c.info?.end,c.info?.budget,c.info?.spend,c.info?.currency,c.costVisit,c.costReader,c.costRequest])],
   };
+  const campaigns=tabs["الحملات"];
+  campaigns[0].push("فاصل · لا تجمع الجدولين","حركة المصدر كله","بداية النافذة","نهاية النافذة","قبل · زيارات","أثناء · زيارات","بعد · زيارات");
+  r.sourceWindows.forEach((w,i)=>campaigns[i+1].push("",w.source,w.start,w.end,w.phases.before,w.phases.during,w.phases.after));
   for (const [title, rows] of [["الأبواب",r.books],["الصفحات",r.pages],["الوحدات",r.sections]] as const) {
     tabs[title] = [["الرقم","العنوان","الثواني","الظهور","تفاعل الوحدة","فتح الصفحة","تفاعل الصفحة","بلوغ النهاية","التحديد","البحث كاملًا","نسخ المحتوى","نقر رابط مبحث","نسخ المرجع","نقر التالي","نقر السابق"],
       ...rows.map(x => [x.num,x.title,x.counts.active,x.counts.seen,x.counts.unitEngaged,x.counts.open,x.counts.engaged,x.counts.finish,x.counts.selection,x.counts.full,x.counts.copies,x.counts.jump,x.counts.reference,x.counts.next,x.counts.prev])];

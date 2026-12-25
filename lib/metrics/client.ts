@@ -63,6 +63,9 @@ export function selectionSpan(range: Range) {
   return { unit: a.split(":")[0], span: a + "@" + start.offset + "~" + b + "@" + end.offset };
 }
 
+let pendingFlush: (() => void) | undefined;
+export function flushReading() { pendingFlush?.(); }
+
 let stopReading: (()=>void) | undefined;
 export function observeReading(version: string, codes: string[], entry = true) {
   stopReading?.();
@@ -151,13 +154,14 @@ export function observeReading(version: string, codes: string[], entry = true) {
   document.addEventListener("copy", onCopy, options);
   document.addEventListener("click", click, options);
   document.addEventListener("visibilitychange", flush, options);
-  window.addEventListener("pagehide", flush, options);
+  pendingFlush = flush;
   const timer = window.setInterval(tick, 1000);
   if (entry) emit("visit");
   if (entry && page) emit("open", page);
   const stop = () => {
     if (controller.signal.aborted) return;
     controller.abort();
+    pendingFlush = undefined;
     window.clearInterval(timer);
     flush();
     edition = "";

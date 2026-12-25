@@ -71,21 +71,28 @@ export function aggregate(rows: Row[], catalog: Record<string,CampaignInfo> = {}
   }
   const bySource = new Map<string,Counts>();
   const visits = rows.filter(r=>r.kind==="visit" && r.day);
+  const windows = new Map<string,{source:string;start:string;end:string;phases:Counts}>();
   const campaignRows = Array.from(campaigns, ([key, counts]) => {
     const [code,source="غير معروف",medium="غير متاح"] = key.split("|");
     const info = code && Object.hasOwn(catalog,code) ? catalog[code] : undefined;
     for (const [k,v] of Object.entries(counts)) add(bySource,source,k,v);
-    const phases: Counts = {};
-    if (info) for (const row of visits) {
+    if (info && source !== "غير معروف") {
+      const windowKey = JSON.stringify([source,info.start,info.end]);
+      if (!windows.has(windowKey)) windows.set(windowKey,{source,start:info.start,end:info.end,phases:{}});
+    }
+    return {name:attributionLabel(key),key,counts,code,source,medium,info};
+  });
+  const sourceWindows = [...windows.values()];
+  for (const {source,start,end,phases} of sourceWindows) {
+    for (const row of visits) {
       if ((row.campaign.split("|")[1] || "غير معروف") !== source) continue;
-      const phase = row.day! < info.start ? "before" : row.day! > info.end ? "after" : "during";
+      const phase = row.day! < start ? "before" : row.day! > end ? "after" : "during";
       phases[phase] = (phases[phase] ?? 0) + row.amount;
     }
-    return {name:attributionLabel(key),key,counts,code,source,medium,info,phases};
-  });
+  }
   return {
     totals, sections: ranked(sections), pages: ranked(pages), books: ranked(books),
-    campaigns: campaignRows, sources: Array.from(bySource,([key,counts])=>({key,counts})),
+    sourceWindows, campaigns: campaignRows, sources: Array.from(bySource,([key,counts])=>({key,counts})),
     quotes: quotes.sort((a,b) => b.amount - a.amount),
   };
 }
@@ -157,6 +164,13 @@ function catalog() {
   return result;
 }
 
+export function reportForPeriod(period: AnalyticsPeriod, rows: (Row & {day:string})[], first?:string) {
+  const days=1+(Date.parse(period.endDate)-Date.parse(period.startDate))/86400000;
+  const from=shiftIsoDate(period.startDate,-days);
+  return summarize(period, rows.filter(r=>r.day>=period.startDate && r.day<=period.endDate),
+    rows.filter(r=>r.day>=from && r.day<period.startDate),first,catalog());
+}
+
 export async function readingReport(period: AnalyticsPeriod) {
   const { edition } = bookIndex();
   const days = 1 + Math.round((Date.parse(period.endDate) - Date.parse(period.startDate)) / 86400000);
@@ -165,7 +179,7 @@ export async function readingReport(period: AnalyticsPeriod) {
     tx.readingMetric.findMany({where:{edition,day:{gte:shiftIsoDate(period.startDate,-days),lte:period.endDate}},
       select:{day:true,kind:true,unit:true,campaign:true,span:true,amount:true}})
   ]), {isolationLevel:"RepeatableRead"});
-  return summarize(period, rows.filter(r=>r.day>=period.startDate),rows.filter(r=>r.day<period.startDate),first?.day,catalog());
+  return reportForPeriod(period,rows,first?.day);
 }
 
 export type ReadingReport = ReturnType<typeof summarize>;
