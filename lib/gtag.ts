@@ -16,17 +16,22 @@ export function trackEvent(event: string, parameters?: Record<string, unknown>) 
   if (typeof window === "undefined" || !gaEnabled || !destination() || !allowed("google")) return;
   if (!["page_view", "chapter_open", "pdf_download", "comment_button_click", "form_submit"].includes(event)) return;
   const path = location.pathname;
+  const source = parameters?.campaign_source;
+  const medium = parameters?.campaign_medium;
+  const campaign = parameters?.campaign_name;
+  const sources = ["facebook","instagram","google","bing","zenodo","whatsapp","telegram","youtube"];
+  const media = ["social","paid_social","cpc","organic","referral","email","unknown"];
   window.gtag?.("event", event, {
     send_to: destination(),
-    ...(event === "page_view" && parameters?.campaign_source ? {
-      campaign_source: parameters.campaign_source,
-      campaign_medium: parameters.campaign_medium,
+    ...(event === "page_view" && typeof source === "string" && sources.includes(source) ? {
+      campaign_source: source,
+      campaign_medium: typeof medium === "string" && media.includes(medium) ? medium : "unknown",
     } : {}),
-    ...(event === "page_view" && parameters?.campaign_name ? { campaign_name: parameters.campaign_name } : {}),
+    ...(event === "page_view" && typeof campaign === "string" && /^[a-z0-9_-]{1,48}$/.test(campaign) ? { campaign_name: campaign } : {}),
     page_location: location.origin + path,
     page_referrer: "",
     page_title: "أصل الوجود",
     ...(event === "chapter_open" && { chapter_id: path.slice(1) }),
-    ...(event === "pdf_download" && { file_name: parameters?.file_name }),
+    ...(event === "pdf_download" && { file_name: "asl-al-wojoud.pdf" }),
   });
 }

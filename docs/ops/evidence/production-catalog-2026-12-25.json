@@ -1,0 +1,172 @@
+{
+  "capturedAt": "2026-12-25",
+  "source": "production (read-only catalog query)",
+  "tables": {
+    "ReadingMetric": {
+      "columns": [
+        {
+          "column_name": "day",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 1
+        },
+        {
+          "column_name": "edition",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 2
+        },
+        {
+          "column_name": "kind",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 3
+        },
+        {
+          "column_name": "unit",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 4
+        },
+        {
+          "column_name": "campaign",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 5
+        },
+        {
+          "column_name": "span",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 6
+        },
+        {
+          "column_name": "amount",
+          "data_type": "integer",
+          "is_nullable": "NO",
+          "column_default": "0",
+          "ordinal_position": 7
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "ReadingMetric_pkey",
+          "contype": "p",
+          "def": "PRIMARY KEY (day, edition, kind, unit, campaign, span)"
+        }
+      ],
+      "indexes": [
+        {
+          "indexname": "ReadingMetric_pkey",
+          "indexdef": "CREATE UNIQUE INDEX \"ReadingMetric_pkey\" ON public.\"ReadingMetric\" USING btree (day, edition, kind, unit, campaign, span)"
+        }
+      ],
+      "rows": 0,
+      "insertsEver": 0
+    },
+    "MetricReceipt": {
+      "columns": [
+        {
+          "column_name": "digest",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 1
+        },
+        {
+          "column_name": "day",
+          "data_type": "text",
+          "is_nullable": "NO",
+          "column_default": null,
+          "ordinal_position": 2
+        }
+      ],
+      "constraints": [
+        {
+          "conname": "MetricReceipt_pkey",
+          "contype": "p",
+          "def": "PRIMARY KEY (digest)"
+        }
+      ],
+      "indexes": [
+        {
+          "indexname": "MetricReceipt_day_idx",
+          "indexdef": "CREATE INDEX \"MetricReceipt_day_idx\" ON public.\"MetricReceipt\" USING btree (day)"
+        },
+        {
+          "indexname": "MetricReceipt_pkey",
+          "indexdef": "CREATE UNIQUE INDEX \"MetricReceipt_pkey\" ON public.\"MetricReceipt\" USING btree (digest)"
+        }
+      ],
+      "rows": 0,
+      "insertsEver": 0
+    }
+  },
+  "allTables": [
+    "Discussion",
+    "Message",
+    "MetricReceipt",
+    "Notification",
+    "PublicComment",
+    "Question",
+    "ReadingMetric",
+    "Session",
+    "SiteSetting",
+    "User",
+    "_prisma_migrations"
+  ],
+  "enums": [
+    {
+      "typname": "CommentStatus",
+      "labels": "PENDING,APPROVED,REJECTED"
+    },
+    {
+      "typname": "DiscussionStatus",
+      "labels": "OPEN,RESOLVED"
+    },
+    {
+      "typname": "Kind",
+      "labels": "HIGHLIGHT,DISCUSSION"
+    },
+    {
+      "typname": "Role",
+      "labels": "USER,ADMIN"
+    }
+  ],
+  "migrations": [
+    {
+      "name": "20260106000000_init",
+      "checksum": "ee6989af534b0aaf15658955ab8d55469c3f947c329184ec179a16d218b34e92",
+      "finishedAt": "2026-10-26T11:45:32.507Z",
+      "rolledBackAt": null,
+      "appliedSteps": 0
+    },
+    {
+      "name": "20261015000000_add_public_comments",
+      "checksum": "80b17c23ea140375a0a7b0f2ce8b864c135e5c5d2e3227ed6e27aac7febab9d6",
+      "finishedAt": "2026-10-26T11:45:37.742Z",
+      "rolledBackAt": null,
+      "appliedSteps": 0
+    },
+    {
+      "name": "20261026000000_add_questions_and_site_settings",
+      "checksum": "659ad2c031f8659657e891f9f1fa11eb1417aa594f5e5698d0372031404bf6b0",
+      "finishedAt": "2026-10-26T11:45:42.229Z",
+      "rolledBackAt": null,
+      "appliedSteps": 0
+    },
+    {
+      "name": "20261106000000_public_comment_admin_reply",
+      "checksum": "edc27961781fc4d7977e51cd31cbb7d83d09dd708473be259c870f20bedb4f08",
+      "finishedAt": "2026-11-06T07:36:27.366Z",
+      "rolledBackAt": null,
+      "appliedSteps": 1
+    }
+  ]
+}

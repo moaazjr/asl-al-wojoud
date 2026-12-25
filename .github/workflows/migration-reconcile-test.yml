@@ -1,0 +1,108 @@
+name: Migration reconciliation test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ops/**"]
+    paths:
+      - "scripts/ops/**"
+      - "scripts/backup/**"
+      - "docs/ops/evidence/**"
+      - ".github/workflows/migration-reconcile-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  reconcile:
+    name: Reconcile PR 7 tables on an isolated database
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PGBIN: /usr/lib/postgresql/18/bin
+      LOCAL_URL: postgresql://postgres:postgres@localhost:5432
+      PGPASSWORD: postgres
+      MIGRATION: 20261221000000_reading_metrics
+      CODEX_BRANCH: codex/reading-signals
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Install PostgreSQL 18 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18
+
+      - name: 1. Rebuild the production state (main migrations + historical data + the two pre-existing tables)
+        run: |
+          $PGBIN/createdb -h localhost -U postgres recon
+          DATABASE_URL=$LOCAL_URL/recon npx prisma migrate deploy
+          $PGBIN/psql -v ON_ERROR_STOP=1 -q "$LOCAL_URL/recon" -f scripts/backup/synthetic-seed.sql
+          $PGBIN/psql -v ON_ERROR_STOP=1 -q "$LOCAL_URL/recon" -f scripts/ops/fixtures/production-reading-tables.sql
+          TARGET_DATABASE_URL=$LOCAL_URL/recon node scripts/ops/compare-catalog.mjs docs/ops/evidence/production-catalog-2026-12-25.json
+          SOURCE_DATABASE_URL=$LOCAL_URL/recon node scripts/backup/export.mjs before
+
+      - name: 2. Bring in Codex's migration and schema (read-only from its branch)
+        run: |
+          git fetch origin "$CODEX_BRANCH"
+          mkdir -p "prisma/migrations/$MIGRATION"
+          git show "origin/$CODEX_BRANCH:prisma/migrations/$MIGRATION/migration.sql" > "prisma/migrations/$MIGRATION/migration.sql"
+          git show "origin/$CODEX_BRANCH:prisma/schema.prisma" > /tmp/codex-schema.prisma
+          sha256sum "prisma/migrations/$MIGRATION/migration.sql"
+
+      - name: 3. Show the problem - plain migrate deploy fails on a copy
+        run: |
+          $PGBIN/createdb -h localhost -U postgres -T recon recon_probe
+          if DATABASE_URL=$LOCAL_URL/recon_probe npx prisma migrate deploy; then
+            echo "::error::Expected migrate deploy to fail because the tables already exist"; exit 1
+          fi
+          echo "Confirmed: without reconciliation, migrate deploy fails."
+
+      - name: 4. Reconcile - mark the migration as applied, then deploy and check status
+        run: |
+          export DATABASE_URL=$LOCAL_URL/recon
+          npx prisma migrate resolve --applied "$MIGRATION"
+          npx prisma migrate deploy
+          npx prisma migrate status
+
+      - name: 5. Prove the schema now equals Codex's datamodel (empty diff)
+        run: |
+          DATABASE_URL=$LOCAL_URL/recon npx prisma migrate diff --from-config-datasource --to-schema /tmp/codex-schema.prisma --exit-code
+
+      - name: 6. Prove no historical data changed
+        run: |
+          SOURCE_DATABASE_URL=$LOCAL_URL/recon node scripts/backup/export.mjs after
+          node -e "
+          const b=require('./before/manifest.json').tables,a=require('./after/manifest.json').tables;let ok=true;
+          for(const t of Object.keys(b)){
+            if(t==='_prisma_migrations'){const d=a[t].rows-b[t].rows;console.log(t,'rows +'+d);if(d!==1)ok=false;continue}
+            const same=a[t]&&a[t].sha256===b[t].sha256&&a[t].rows===b[t].rows;console.log(t,b[t].rows,same?'unchanged':'CHANGED');if(!same)ok=false}
+          if(!ok){console.error('DATA CHANGED');process.exit(1)}console.log('ALL HISTORICAL DATA UNCHANGED')"
+
+      - name: 7. A later migration still applies cleanly
+        run: |
+          $PGBIN/createdb -h localhost -U postgres -T recon recon_next
+          mkdir -p prisma/migrations/29991231000000_probe
+          echo 'CREATE TABLE "_ReconcileProbe" ("id" TEXT PRIMARY KEY);' > prisma/migrations/29991231000000_probe/migration.sql
+          DATABASE_URL=$LOCAL_URL/recon_next npx prisma migrate deploy
+          DATABASE_URL=$LOCAL_URL/recon_next npx prisma migrate status

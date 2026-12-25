@@ -103,13 +103,7 @@ test("measurement requires a verified guest or reader and stops on invalidation"
 });
 
 test("GA4 preview never falls back to the official destination", async () => {
-  const { official, measurementId, analyticsMode } = await import("../../lib/analytics-environment");
-  const live = measurementId("production", official);
-  assert.ok(live);
-  assert.equal(measurementId("production", "test.example"), "");
-  assert.equal(measurementId("preview", "test.example", live), "");
-  assert.equal(measurementId("preview", "test.example", "G-TEST123"), "G-TEST123");
-  assert.equal(measurementId("preview", official, "G-TEST123"), "");
+  const { official, analyticsMode } = await import("../../lib/analytics-environment");
   assert.equal(analyticsMode("production", "preview", "https://" + official), "off");
   assert.equal(analyticsMode("preview", "preview", "https://" + official), "off");
 });
@@ -169,4 +163,24 @@ test("passage links resolve to actual chapter paths including long same-page sel
   const keys = sequence.filter(key => key.startsWith("3-3-") || key.startsWith("3-3:"));
   assert.ok(quotation(keys[0] + "@0~" + keys[510] + "@1"));
   assert.equal(quotation(sequence[0] + "@0~" + keys[510] + "@1"), undefined);
+});
+test("GA4 requires explicit, distinct destinations", async () => {
+  const { measurementId, official } = await import("../../lib/analytics-environment");
+  const live = "G-EXAMPLE123";
+  assert.equal(measurementId("production", official, "", ""), "");
+  assert.equal(measurementId("production", official, "", live), live);
+  assert.equal(measurementId("preview", "preview.test", live, live), "");
+  assert.equal(measurementId("preview", "preview.test", "G-EXAMPLE456", live), "G-EXAMPLE456");
+  assert.equal(measurementId("production", "preview.test", "", live), "");
+});
+
+test("forwarding trust ends at the first untrusted hop from the protected edge", async () => {
+  const { proxyAddress } = await import("../../lib/rate-limit");
+  const read = (ip: string, trust = "10.0.0.0/8") => proxyAddress(new Headers({"x-forwarded-for":ip}),trust,false);
+  assert.equal(read("192.0.2.1, 198.51.100.1, 10.1.1.1"), "198.51.100.1");
+  assert.equal(read("192.0.2.1", ""), "unknown");
+  assert.equal(read("192.0.2.1, invalid"), "unknown");
+  assert.equal(read("::ffff:192.0.2.1", "edge"), "192.0.2.1");
+  assert.equal(proxyAddress(new Headers(), "edge", false), "unknown");
+  assert.equal(proxyAddress(new Headers({"x-forwarded-for":"192.0.2.1","x-vercel-forwarded-for":"2001:db8::1"}),"",true),"2001:db8::1");
 });

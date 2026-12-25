@@ -1,0 +1,173 @@
+name: Database backup
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why this backup is taken (e.g. before deploy of PR #7)"
+        required: false
+        default: manual
+  push:
+    branches: ["ops/**"]
+    paths:
+      - "scripts/backup/**"
+      - ".github/workflows/db-backup.yml"
+  pull_request:
+    paths:
+      - "scripts/backup/**"
+      - ".github/workflows/db-backup.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Backup, restore and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MODE: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'production' || 'self-test' }}
+      PGBIN: /usr/lib/postgresql/18/bin
+      LOCAL_URL: postgresql://postgres:postgres@localhost:5432
+      HAS_S3: ${{ secrets.BACKUP_S3_BUCKET != '' }}
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Install PostgreSQL 18 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18
+          $PGBIN/pg_dump --version
+
+      - name: Check production secrets
+        if: env.MODE == 'production'
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          [ -n "$BACKUP_DATABASE_URL" ] || { echo "::error::Secret BACKUP_DATABASE_URL is not set"; exit 1; }
+          [ ${#BACKUP_PASSPHRASE} -ge 32 ] || { echo "::error::Secret BACKUP_PASSPHRASE is missing or shorter than 32 characters"; exit 1; }
+
+      - name: Prepare synthetic source database (self-test only)
+        if: env.MODE == 'self-test'
+        run: |
+          $PGBIN/createdb -h localhost -U postgres source
+          DATABASE_URL=$LOCAL_URL/source npx prisma migrate deploy
+          $PGBIN/psql -v ON_ERROR_STOP=1 -q "$LOCAL_URL/source" -f scripts/backup/synthetic-seed.sql
+        env:
+          PGPASSWORD: postgres
+
+      - name: Dump and export
+        env:
+          PROD_URL: ${{ env.MODE == 'production' && secrets.BACKUP_DATABASE_URL || '' }}
+          REASON: ${{ github.event.inputs.reason || 'scheduled' }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          SRC="${PROD_URL:-$LOCAL_URL/source}"
+          STAMP=$(date -u +%Y%m%dT%H%MZ)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          mkdir -p out/data
+          $PGBIN/pg_dump --format=custom --no-owner --no-privileges --file=out/full.pgcustom "$SRC"
+          $PGBIN/pg_dump --schema-only --no-owner --no-privileges --file=out/schema.sql "$SRC"
+          SOURCE_DATABASE_URL="$SRC" node scripts/backup/export.mjs out/data
+          printf 'event=%s\nreason=%s\ncommit=%s\n' "$EVENT" "$REASON" "$GITHUB_SHA" > out/README.txt
+          node -e "const m=require('./out/data/manifest.json');let s='### Backup '+process.env.STAMP+' ('+process.env.MODE+')\n\n| Table | Rows | SHA-256 |\n|---|---|---|\n';for(const[t,v]of Object.entries(m.tables))s+='| '+t+' | '+v.rows+' | '+v.sha256.slice(0,16)+'… |\n';require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY,s)"
+
+      - name: Restore test A (schema.sql + row data) and verify every row
+        env:
+          PGPASSWORD: postgres
+          PRODUCTION_DATABASE_URL: ${{ env.MODE == 'production' && secrets.BACKUP_DATABASE_URL || '' }}
+        run: |
+          $PGBIN/createdb -h localhost -U postgres restore_a
+          $PGBIN/psql -v ON_ERROR_STOP=1 -q "$LOCAL_URL/restore_a" -f out/schema.sql
+          TARGET_DATABASE_URL=$LOCAL_URL/restore_a node scripts/backup/restore-verify.mjs load out/data
+
+      - name: Restore test B (pg_restore of the full dump) and verify every row
+        env:
+          PGPASSWORD: postgres
+          PRODUCTION_DATABASE_URL: ${{ env.MODE == 'production' && secrets.BACKUP_DATABASE_URL || '' }}
+        run: |
+          $PGBIN/createdb -h localhost -U postgres restore_b
+          $PGBIN/pg_restore --no-owner --no-privileges --exit-on-error -d "$LOCAL_URL/restore_b" out/full.pgcustom
+          TARGET_DATABASE_URL=$LOCAL_URL/restore_b node scripts/backup/restore-verify.mjs verify out/data
+
+      - name: Encrypt (AES-256)
+        env:
+          BACKUP_PASSPHRASE: ${{ env.MODE == 'production' && secrets.BACKUP_PASSPHRASE || '' }}
+        run: |
+          PASS="${BACKUP_PASSPHRASE:-$(openssl rand -base64 48)}"
+          tar -C out -czf "asl-db-$STAMP.tar.gz" .
+          printf '%s' "$PASS" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "asl-db-$STAMP.tar.gz.gpg" "asl-db-$STAMP.tar.gz"
+          sha256sum "asl-db-$STAMP.tar.gz.gpg" > "asl-db-$STAMP.tar.gz.gpg.sha256"
+          rm -rf out "asl-db-$STAMP.tar.gz"
+          mkdir -p upload && mv asl-db-$STAMP.tar.gz.gpg* upload/
+
+      - name: Upload daily backup (30 days)
+        if: env.MODE == 'production'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-daily-${{ env.STAMP }}
+          path: upload/
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload monthly backup (90 days, GitHub maximum)
+        if: env.MODE == 'production' && contains(env.STAMP, '01T')
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-monthly-${{ env.STAMP }}
+          path: upload/
+          retention-days: 90
+
+      - name: Copy to independent object storage (optional)
+        if: env.MODE == 'production' && env.HAS_S3 == 'true'
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ secrets.BACKUP_S3_REGION || 'auto' }}
+          S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+        run: |
+          PREFIX=daily; case "$STAMP" in ??????01T*) PREFIX=monthly;; esac
+          aws s3 cp upload/ "s3://$S3_BUCKET/$PREFIX/" --recursive ${S3_ENDPOINT:+--endpoint-url "$S3_ENDPOINT"}
+
+      - name: Self-test artifact (synthetic data, 1 day)
+        if: env.MODE == 'self-test'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-selftest-${{ env.STAMP }}
+          path: upload/
+          retention-days: 1
+
+      - name: Alert on failure (optional webhook)
+        if: failure() && env.MODE == 'production'
+        env:
+          ALERT_WEBHOOK_URL: ${{ secrets.BACKUP_ALERT_WEBHOOK_URL }}
+        run: |
+          [ -z "$ALERT_WEBHOOK_URL" ] && { echo "No webhook configured; GitHub sends a failure email to the workflow owner."; exit 0; }
+          curl -fsS -X POST -H 'Content-Type: application/json' --data "{\"text\":\"asl-al-wojoud database backup FAILED: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}\"}" "$ALERT_WEBHOOK_URL"
