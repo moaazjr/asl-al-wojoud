@@ -38,7 +38,7 @@ export function StatCard({
       <p className="mt-3 font-amiri text-3xl font-bold text-ink">{value}</p>
       <p className="mt-0.5 font-kufi text-sm text-ink-soft">{label}</p>
       {hint && (
-        <p className="mt-1 truncate font-kufi text-xs text-ink-faint">{hint}</p>
+        <p className="mt-1 break-words font-kufi text-xs text-ink-faint">{hint}</p>
       )}
     </div>
   );

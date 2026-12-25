@@ -25,22 +25,23 @@ function visit(entry = false) {
   return current;
 }
 
-export function emit(kind: string, unit = "", amount = 1, span = "") {
+export function emit(kind: string, unit = "", amount = 1, span = "", receipt?: string) {
   if (!edition || !localEnabled || !allowed("local")) return;
   try {
-    const anonymous = ["reference", "selection", "full"].includes(kind);
+    const anonymous = ["reference", "selection", "full","search","noResults","searchOpen"].includes(kind);
     const v = anonymous ? null : visit(kind === "visit");
-    const id = v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID();
+    const id = receipt ?? (v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID());
     const campaign = v?.campaign ?? "";
-    void fetch("/api/metrics", {
+    const sent = fetch("/api/metrics", {
       method: "POST", credentials: "same-origin", referrerPolicy: "no-referrer", keepalive: true,
       headers: { "Content-Type": "application/json", "X-ASL-Consent": "v1" },
       body: JSON.stringify({ kind, unit, span, amount, edition, id, campaign }),
-    }).catch(() => {});
+    }).then(response=>response.ok).catch(() => false);
     if (kind === "downloadClick") {
       const ticket = encodeURIComponent(JSON.stringify({ id, unit, campaign, edition }));
       document.cookie = "asl_request=" + ticket + "; Path=/download/full-book; Max-Age=30; SameSite=Strict; Secure";
     }
+    return sent;
   } catch {}
 }
 
@@ -62,7 +63,9 @@ export function selectionSpan(range: Range) {
   return { unit: a.split(":")[0], span: a + "@" + start.offset + "~" + b + "@" + end.offset };
 }
 
+let stopReading: (()=>void) | undefined;
 export function observeReading(version: string, codes: string[], entry = true) {
+  stopReading?.();
   edition = version;
   campaigns = codes;
   const header = document.querySelector<HTMLElement>("[data-chapter-id]");
@@ -86,9 +89,10 @@ export function observeReading(version: string, codes: string[], entry = true) {
   }
   function tick() {
     const now = performance.now(), elapsed = now - last;
+    if (elapsed < 950) return;
     last = now;
     if (!page || !blocks.length || document.hidden || !document.hasFocus() ||
-        now - interaction > 60000 || elapsed > 2000) return;
+        now - interaction > 60000 || elapsed > 2000) { endSeconds=0; return; }
     const middle = innerHeight / 2;
     let nearest = Infinity, unit = "", ending = false;
     for (const block of blocks) {
@@ -151,10 +155,13 @@ export function observeReading(version: string, codes: string[], entry = true) {
   const timer = window.setInterval(tick, 1000);
   if (entry) emit("visit");
   if (entry && page) emit("open", page);
-  return () => {
+  const stop = () => {
+    if (controller.signal.aborted) return;
     controller.abort();
     window.clearInterval(timer);
     flush();
     edition = "";
   };
+  stopReading = stop;
+  return stop;
 }

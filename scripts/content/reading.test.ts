@@ -208,7 +208,46 @@ test("preview reports cover legacy and local metrics without mixing production",
   for (const list of [report.ga4.data.topPages,report.ga4.data.topSections,report.ga4.data.topChapters,report.ga4.data.countries,report.ga4.data.sources,report.ga4.data.rawSources]) assert.ok(list.length);
   const local = previewReading(period);
   assert.equal(local.series.length,7);
-  assert.equal(local.quotes.length,3);
+  assert.ok(local.quotes.length > 7);
   assert.equal(local.totals.selection,local.quotes.reduce((sum,q)=>sum+q.amount,0));
   assert.ok(Object.values(local.totals).every(Number.isFinite));
+});
+
+test("author review: calendar, audience totals, all levels and phase consistency",async()=>{
+  const {previewAnalytics,previewReading}=await import("../../lib/metrics/demo");
+  const period={key:"custom",startDate:"2026-11-26",endDate:"2026-12-25"} as const;
+  const {comments,ga4}=previewAnalytics(period);
+  assert.equal(ga4.state,"ok");
+  const ga=ga4.data;
+  assert.ok(comments);
+  assert.equal(comments.total,comments.approved+comments.pending+comments.rejected);
+  assert.equal(comments.submittedInPeriod,comments.daily.reduce((s,d)=>s+d.value,0));
+  for (const r of [...ga.audience.map(a=>a.rows),ga.sources,ga.rawSources]) assert.equal(r.reduce((s,d)=>s+d.value,0),ga.overview.sessions);
+  assert.equal(new Set(ga.audience.map(a=>a.rows[0].value)).size,6);
+  assert.ok(ga.daily.some(d=>!d.activeUsers));
+  const report=previewReading(period);
+  assert.equal(report.previous.lt,period.startDate);
+  assert.equal(report.previous.gte,"2026-10-27");
+  assert.deepEqual(report.books.map(b=>b.num).sort(),["1","2","3","4","5","6","7"]);
+  for (const rows of [report.books,report.pages,report.sections]) {
+    assert.equal(new Set(rows.map(r=>r.num)).size,rows.length);
+    for(const k of ["active","selection","full","seen","jump"]) assert.equal(rows.reduce((s,r)=>s+(r.counts[k]??0),0),report.totals[k]);
+  }
+  for(const c of report.campaigns.filter(c=>c.info)) {
+    assert.equal(Object.values(c.phases).reduce((a,b)=>a+b,0),report.sources.find(s=>s.key===c.source)?.counts.visit);
+    assert.ok(c.costVisit);
+  }
+  const changes=Object.keys(report.totals).map(k=>Math.sign(report.totals[k]-report.prior[k]));
+  assert.deepEqual(new Set(changes),new Set([-1,0,1]));
+});
+
+test("search only accepts approved IDs or the anonymous bucket",async()=>{
+  const {validateMetric}=await import("../../lib/metrics/store");
+  const {bookIndex}=await import("../../lib/metrics/book");
+  const {termCode}=await import("../../lib/metrics/terms");
+  const input={kind:"search",edition:bookIndex().edition,id:crypto.randomUUID()};
+  assert.equal(termCode("name@example.test"),"other");
+  assert.ok(validateMetric({...input,span:"other"}));
+  assert.equal(validateMetric({...input,span:"name@example.test"}),undefined);
+  assert.equal(validateMetric({...input,kind:"searchOpen",span:""}),undefined);
 });

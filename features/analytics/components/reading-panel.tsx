@@ -44,7 +44,8 @@ function Ranking({ report }: { report: ReadingReport }) {
   </div>;
 }
 
-function Campaign({ name, counts }: ReadingReport["campaigns"][number]) {
+function Campaign({ row }: {row:ReadingReport["campaigns"][number]}) {
+  const {name,counts,info,code,source,medium,phases}=row;
   const [cost, setCost] = useState("");
   function price(divisor: number | undefined) {
     return cost && Number.isFinite(Number(cost)) && Number(cost) >= 0 && divisor
@@ -52,9 +53,16 @@ function Campaign({ name, counts }: ReadingReport["campaigns"][number]) {
   }
   return <article className={box}>
     <h4 className="mb-2 font-bold text-accent"><bdi>{name}</bdi></h4>
+    <p>المصدر {source} · الوسيط {medium} · الرمز {code || "غير متاح"}</p>
+    {code && <>
+      <p>الحملة {info?.name ?? "غير متاح"} · <bdi>{info?.start ?? "غير متاح"}</bdi> — <bdi>{info?.end ?? "غير متاح"}</bdi></p>
+      <p>ميزانية الحملة {display(info?.budget)} · الإنفاق الكلي {display(info?.spend)} {info?.currency}</p>
+      <p>تكلفة الزيارة {display(row.costVisit)} · التفاعل {display(row.costReader)} · طلب التحويل {display(row.costRequest)} {info?.currency}</p>
+      {info && <p>زيارات المصدر كله ضمن الفترة، قبل الحملة {display(phases.before)} · أثناءها {display(phases.during)} · بعدها {display(phases.after)}. التزامن لا يثبت السببية.</p>}
+    </>}
     <p>زيارات {display(counts.visit)} · متفاعلة {display(counts.reader)} · متابعة للأمام {display(counts.next)}</p>
     <p>نقرات {display(counts.downloadClick)} · طلبات تحويل {display(counts.downloadRequest)}</p>
-    {!name.startsWith("غير منسوب") && <label className="mt-3 block">إنفاق الفترة بعملة الحملة
+    {!name.startsWith("غير منسوب") && <label className="mt-3 block">حاسبة تقديرية · أدخل إنفاق هذا المصدر والحملة للفترة بعملة الحملة
       <input type="number" step="any" min="0" placeholder="غير مدخل" className={field} value={cost} onChange={e => setCost(e.target.value)} />
       <span className="block">تكلفة الزيارة　{price(counts.visit)}</span>
       <span className="block text-accent">تكلفة الزيارة المتفاعلة　{price(counts.reader)}</span>
@@ -105,6 +113,28 @@ function Quotes({ data }: { data: Snapshot }) {
   </>;
 }
 
+function Change({label,current,previous}:{label:string;current?:number;previous?:number}) {
+  const diff=current==null || previous==null ? null : current-previous;
+  return <div className="grid gap-1 border-b border-line py-2 sm:grid-cols-3">
+    <strong>{label}</strong><span>الحالي {display(current)} · السابق {display(previous)}</span>
+    <span>{diff===null?"التغيّر غير متاح":(diff>0?"ارتفاع ↑ ":diff<0?"انخفاض ↓ ":"ثبات ")+display(Math.abs(diff))+" · "+(previous?(100*Math.abs(diff)/previous).toFixed(1)+"%":"النسبة غير متاحة")}</span>
+  </div>;
+}
+
+function SearchSummary({data}:{data:ReadingReport}) {
+  const hits=data.queries.filter(q=>!q.empty);
+  const count=hits.reduce((s,q)=>s+q.count,0);
+  const opened=hits.reduce((s,q)=>s+q.opened,0);
+  return <>
+    <p>فتح مؤكّد لنتيجة ظاهرة · {count ? display(opened)+" من "+display(count)+" ("+(100*opened/count).toFixed(1)+"%)" : "غير متاح"} · المقام عمليات البحث ذات النتائج التي شملها التحقق فقط، دون السجل السابق أو البحث بلا نتائج.</p>
+    {[false,true].map(empty=><article key={String(empty)} className={box}>
+      <strong>{empty?"عبارات بلا نتائج":"عبارات لها نتائج"} · عدد العمليات</strong>
+      {!data.queries.some(q=>q.empty===empty) && <p>غير متاح</p>}
+      {data.queries.filter(q=>q.empty===empty).sort((a,b)=>b.count-a.count).map(q=><p key={q.term}>{q.term} · {display(q.count)}{!empty && " · فتح "+display(q.opened)}</p>)}
+    </article>)}
+  </>;
+}
+
 function Panel({ data, demo }: { data: Snapshot; demo: boolean }) {
   const [tab, setTab] = useState<number>(0);
   const { totals, labels } = data;
@@ -121,7 +151,8 @@ function Panel({ data, demo }: { data: Snapshot; demo: boolean }) {
       <h2 className="font-amiri text-2xl font-bold">التفاعل مع الكتاب</h2>
       <a className="rounded-lg bg-accent px-4 py-2 text-paper" download={`${demo ? "demo-" : ""}reading-${data.period.startDate}-${data.period.endDate}.xlsx`} href={"data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64," + data.excel}>تصدير القياس المحلي · Excel</a>
     </header>
-    <p className="text-xs text-ink-soft">قياس محلي بموافقة القارئ · أول تسجيل لهذا الإصدار {data.first ?? "غير متاح"} · جُلب {new Date(data.generated).toLocaleString("ar", {timeZone:"Asia/Damascus"})} بتوقيت دمشق</p>
+    <p className="text-xs text-ink-soft">{demo ? "محاكاة محلية اصطناعية" : "قياس محلي بموافقة القارئ · أول تسجيل لهذا الإصدار " + (data.first ?? "غير متاح")} · جُلب {new Date(data.generated).toLocaleString("ar", {timeZone:"Asia/Damascus"})} بتوقيت دمشق</p>
+    <p>يضم التصدير كل الصفوف المجمّعة المطابقة قبل فرز العرض وتصفية النتائج، ولا يجمع المستويات المتداخلة.</p>
     <p>الفترة المعروضة وملف Excel　<bdi>{data.period.startDate}</bdi> — <bdi>{data.period.endDate}</bdi></p>
     {!Object.keys(totals).length && <p role="status">لا توجد أحداث محلية مسجّلة لهذه الفترة.</p>}
     <p>هذه السلسلة مستقلة عن GA4. الفترات السابقة للتفعيل والقيم غير المرصودة تظهر غير متاحة. لا تُجمع السلسلتان.</p>
@@ -131,6 +162,7 @@ function Panel({ data, demo }: { data: Snapshot; demo: boolean }) {
     </div>
     {tab === 0 && <>
       {cards(["visit","reader","open","active","engaged","quarter","half","threeQuarter","finish","next","prev","selection"])}
+      <p>الفتح حدث عرض فقط. تُحسب ثانية نشطة واحدة للمبحث الأقرب إلى وسط الشاشة عند ظهور المتن وتركيز النافذة، ويتوقف العد بعد ٦٠ ثانية بلا تفاعل أو عند إخفاء الصفحة. لا تجمع أزمنة الأبواب والفصول والمباحث لأنها تصف الزمن نفسه. بلوغ النهاية يعني ظهور نهاية آخر كتلة لثانيتين متتاليتين.</p>
       <p>زيارة التبويب تنتهي بعد ٣٠ دقيقة خمول أو تبدّل الحملة. التفاعل تقدير بعد ٣٠ ثانية نشطة وظهور كتلتين أو الكتلة الوحيدة. التغطية نسبة كتل مرئية لا نسبة فهم.</p>
       {data.series.length > 1 && <TrendChart title="التفاعل مع الصفحات · الأيام المرصودة فقط" data={data.series} />}
     </>}
@@ -141,17 +173,22 @@ function Panel({ data, demo }: { data: Snapshot; demo: boolean }) {
     </>}
     {tab === 3 && <>
       {cards(["downloadClick","downloadRequest"])}
-      <p>الطلب هو وصول المتصفح إلى مسار التحويل بعد نقرة موافق عليها، ولا يثبت اكتمال التنزيل. الإنفاق للحساب المؤقت فقط ولا يُحفظ أو يُصدّر. المقام زيارات متفاعلة لا أشخاص فريدون.</p>
-      <div className="grid gap-3 md:grid-cols-2">{data.campaigns.map(c => <Campaign key={c.name} {...c} />)}</div>
+      <p>التكلفة المحسوبة تقتصر على حملة موثقة كاملة بمصدر واحد وفترة مغطاة. أعداد ما قبل الحملة وأثناءها وبعدها تصف زيارات المصدر، ولا تُجمع مع صفوف الحملة. لا نعدّ المصدر المجهول زيارة مباشرة. الطلب هو وصول المتصفح إلى مسار التحويل بعد نقرة موافق عليها، ولا يثبت اكتمال التنزيل. اكتمال التنزيل غير متاح. الإنفاق اليدوي للحساب المؤقت فقط ولا يُحفظ أو يُصدّر. المقام زيارات متفاعلة لا أشخاص فريدون.</p>
+      <div className="grid gap-3 md:grid-cols-2">{data.campaigns.map(c => <Campaign key={c.key} row={c} />)}</div>
     </>}
     {tab === 4 && <>
       {cards(["search","noResults","toc","subject","sidebar"])}
+      <SearchSummary data={data} />
       <p>يُحسب البحث المستقر لمدة ٨٠٠ مللي ثانية. لا يُحفظ النص الذي كتبه القارئ. الفهارس تقيس اختيار روابط القراءة.</p>
     </>}
     {tab === 5 && <>
       <p>الفترة السابقة المساوية في الطول من <bdi>{data.previous.gte}</bdi> إلى <bdi>{shiftIsoDate(data.previous.lt,-1)}</bdi>. قد تشمل المقارنة أيامًا غير مكتملة.</p>
-      <div className="grid grid-cols-3 gap-2 border-b border-line font-bold"><span>المؤشر</span><span>الحالي</span><span>السابق</span></div>
-      {Object.entries(labels).map(([k,label]) => <div key={k} className="grid grid-cols-3 gap-2 border-b border-line"><span>{label}</span><span>{display(totals[k])}</span><span>{display(data.prior[k])}</span></div>)}
+      <p>أيام لها سجل من {data.days} · الحالي {data.coverage[0]} والسابق {data.coverage[1]}. نقارن مجموع فترتين متساويتين بلا تداخل أو تعويض للأيام المفقودة. غياب التسجيل لا يثبت الصفر، ولا تُحسب نسبة عند أساس صفري.</p>
+      {Object.entries(labels).map(([k,label]) => <Change key={k} label={label} current={totals[k]} previous={data.prior[k]} />)}
+      {Object.entries({books:"الأبواب · ثوانٍ",sections:"المباحث · ثوانٍ",sources:"المصادر · زيارات",campaigns:"الحملات والمصادر · زيارات",quotes:"المقتطفات · مرات النسخ"}).map(([group,title])=>
+        <details key={group} className={box}><summary className="cursor-pointer font-bold">{title}</summary>
+          {data.details.filter(d=>d.group===group).map(d=><Change key={d.key} label={d.label} current={d.current} previous={d.previous} />)}
+        </details>)}
     </>}
   </section>;
 }

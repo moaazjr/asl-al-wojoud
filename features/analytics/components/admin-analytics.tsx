@@ -74,7 +74,7 @@ function IndependentComments({ url }: { url: string }) {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [url]);
   return stats === undefined ? <p>جارٍ جلب التعليقات…</p> :
-    <CommentsBlock stats={stats} error="إحصاءات التعليقات غير متاحة حاليًا." />;
+    <CommentsBlock demo={url.endsWith("demo=1")} stats={stats} error="إحصاءات التعليقات غير متاحة حاليًا." />;
 }
 
 export function AdminAnalytics({ allowDemo = false }: { allowDemo?: boolean }) {
@@ -300,9 +300,11 @@ export function AdminAnalytics({ allowDemo = false }: { allowDemo?: boolean }) {
 }
 
 function CommentsBlock({
+  demo,
   stats,
   error,
 }: {
+  demo:boolean;
   stats: AnalyticsResponse["comments"];
   error?: string;
 }) {
@@ -328,10 +330,11 @@ function CommentsBlock({
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="grid grid-cols-2 gap-4 lg:col-span-2">
-          <StatCard label="تعليقات مُرسلة في الفترة" value={fmt(stats.submittedInPeriod)} icon={MessageSquareText} />
-          <StatCard label="بانتظار المراجعة" value={fmt(stats.pending)} icon={Hourglass} tone="amber" hint="الإجمالي الحالي" />
-          <StatCard label="معتمدة" value={fmt(stats.approved)} icon={CheckCircle2} tone="emerald" hint="الإجمالي الحالي" />
-          <StatCard label="مرفوضة" value={fmt(stats.rejected)} icon={XCircle} tone="sky" hint="الإجمالي الحالي" />
+          <p className="col-span-2 text-sm">{demo?"محاكاة اصطناعية":"قاعدة التعليقات"} · الحالات الحالية لكل الفترات مجموعها {fmt(stats.total)}. المرسل خلال الفترة جزء مستقل في العرض ولا يُضاف إلى الرصيد.</p>
+          <StatCard label="تعليقات مُرسلة في الفترة" hint={stats.daily[0]?.date+" – "+stats.daily.at(-1)?.date} value={fmt(stats.submittedInPeriod)} icon={MessageSquareText} />
+          <StatCard label="بانتظار المراجعة" value={fmt(stats.pending)} icon={Hourglass} tone="amber" hint="الحالة الآن · كل الفترات" />
+          <StatCard label="معتمدة" value={fmt(stats.approved)} icon={CheckCircle2} tone="emerald" hint="الحالة الآن · كل الفترات" />
+          <StatCard label="مرفوضة" value={fmt(stats.rejected)} icon={XCircle} tone="sky" hint="الحالة الآن · كل الفترات" />
         </div>
         <TrendChart title="التعليقات المرسلة يوميًا" data={stats.daily} tone="default" />
       </div>
