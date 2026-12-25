@@ -13,7 +13,7 @@
     "content:search": "tsx scripts/content/search.ts",
     "content:edit": "tsx scripts/content/edit.ts",
     "content:validate": "tsx scripts/content/validate.ts",
-    "test:reading": "node --conditions=react-server --import tsx --test scripts/content/reading.test.ts",
+    "test:reading": "node --conditions=react-server --import tsx --test scripts/content/reading.test.ts scripts/content/analytics.test.ts",
     "check": "npm run content:validate && npm run test:reading && npm run typecheck && npm run lint",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",

@@ -1,3 +1,4 @@
+import { landing, sourceKey } from "./attribution";
 import { allowed, localEnabled } from "../measurement";
 
 type Visit = { campaign: string; visit: string; reader: string; time: number };
@@ -5,15 +6,16 @@ let edition = "";
 let campaigns: string[] = [];
 let lastVisit: Visit | undefined;
 
-function visit() {
+function visit(entry = false) {
   let current = lastVisit;
   try {
     current ??= JSON.parse(sessionStorage.getItem("asl.visit") ?? "null");
   } catch {}
-  const utm = new URLSearchParams(location.search).get("utm_campaign") ?? "";
-  const campaign = campaigns.includes(utm) ? utm : "";
-  if (!current || Date.now() - current.time > 1800000 || (campaign && current.campaign !== campaign)) {
-    current = { campaign, visit: crypto.randomUUID(), reader: crypto.randomUUID(), time: Date.now() };
+  const incoming = entry ? landing(location.search, lastVisit ? "" : document.referrer, location.hostname, campaigns) : null;
+  if (!current || !Number.isFinite(current.time) || Date.now() - current.time > 1800000 ||
+      typeof current.campaign !== "string" || sourceKey(current.campaign, campaigns) !== current.campaign ||
+      (incoming !== null && incoming !== current.campaign)) {
+    current = { campaign: incoming ?? "", visit: crypto.randomUUID(), reader: crypto.randomUUID(), time: Date.now() };
   }
   current.time = Date.now();
   lastVisit = current;
@@ -23,22 +25,23 @@ function visit() {
   return current;
 }
 
-export function emit(kind: string, unit = "", amount = 1, span = "") {
+export function emit(kind: string, unit = "", amount = 1, span = "", receipt?: string) {
   if (!edition || !localEnabled || !allowed("local")) return;
   try {
-    const anonymous = ["reference", "selection", "full"].includes(kind);
-    const v = anonymous ? null : visit();
-    const id = v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID();
+    const anonymous = ["reference", "selection", "full","search","noResults","searchOpen"].includes(kind);
+    const v = anonymous ? null : visit(kind === "visit");
+    const id = receipt ?? (v && (kind === "visit" || kind === "reader") ? v[kind] : crypto.randomUUID());
     const campaign = v?.campaign ?? "";
-    void fetch("/api/metrics", {
+    const sent = fetch("/api/metrics", {
       method: "POST", credentials: "same-origin", referrerPolicy: "no-referrer", keepalive: true,
       headers: { "Content-Type": "application/json", "X-ASL-Consent": "v1" },
       body: JSON.stringify({ kind, unit, span, amount, edition, id, campaign }),
-    }).catch(() => {});
+    }).then(response=>response.ok).catch(() => false);
     if (kind === "downloadClick") {
       const ticket = encodeURIComponent(JSON.stringify({ id, unit, campaign, edition }));
       document.cookie = "asl_request=" + ticket + "; Path=/download/full-book; Max-Age=30; SameSite=Strict; Secure";
     }
+    return sent;
   } catch {}
 }
 
@@ -60,7 +63,12 @@ export function selectionSpan(range: Range) {
   return { unit: a.split(":")[0], span: a + "@" + start.offset + "~" + b + "@" + end.offset };
 }
 
+let pendingFlush: (() => void) | undefined;
+export function flushReading() { pendingFlush?.(); }
+
+let stopReading: (()=>void) | undefined;
 export function observeReading(version: string, codes: string[], entry = true) {
+  stopReading?.();
   edition = version;
   campaigns = codes;
   const header = document.querySelector<HTMLElement>("[data-chapter-id]");
@@ -84,9 +92,10 @@ export function observeReading(version: string, codes: string[], entry = true) {
   }
   function tick() {
     const now = performance.now(), elapsed = now - last;
+    if (elapsed < 950) return;
     last = now;
     if (!page || !blocks.length || document.hidden || !document.hasFocus() ||
-        now - interaction > 60000 || elapsed > 2000) return;
+        now - interaction > 60000 || elapsed > 2000) { endSeconds=0; return; }
     const middle = innerHeight / 2;
     let nearest = Infinity, unit = "", ending = false;
     for (const block of blocks) {
@@ -130,6 +139,7 @@ export function observeReading(version: string, codes: string[], entry = true) {
   function click(event: MouseEvent) {
     const link = event.target instanceof Element ? event.target.closest("a") : null;
     if (!link || link.origin !== location.origin) return;
+    if (page && /^#[1-7]-[0-9]+-[0-9]+(?:-[0-9]+)*$/.test(link.hash)) emit("jump", link.hash.slice(1));
     if (link.pathname === "/download/full-book") emit("downloadClick", page);
     else if (page && ["next", "prev"].includes(link.rel)) emit(link.rel, page);
     else if (/^\/[0-8]\//.test(link.pathname)) {
@@ -144,14 +154,18 @@ export function observeReading(version: string, codes: string[], entry = true) {
   document.addEventListener("copy", onCopy, options);
   document.addEventListener("click", click, options);
   document.addEventListener("visibilitychange", flush, options);
-  window.addEventListener("pagehide", flush, options);
+  pendingFlush = flush;
   const timer = window.setInterval(tick, 1000);
   if (entry) emit("visit");
   if (entry && page) emit("open", page);
-  return () => {
+  const stop = () => {
+    if (controller.signal.aborted) return;
     controller.abort();
+    pendingFlush = undefined;
     window.clearInterval(timer);
     flush();
     edition = "";
   };
+  stopReading = stop;
+  return stop;
 }

@@ -1,3 +1,4 @@
+import { canPreviewReports } from "@/lib/metrics/demo";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DashboardShell } from "@/features/dashboard/components/dashboard-shell";
@@ -17,7 +18,7 @@ export default async function AdminAnalyticsPage() {
 
   return (
     <DashboardShell>
-      <AdminAnalytics />
+      <AdminAnalytics allowDemo={canPreviewReports()} />
     </DashboardShell>
   );
 }

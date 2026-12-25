@@ -36,7 +36,7 @@ export function quotation(span: string) {
   if (!match) return;
   const first = paragraphs.get(match[1]);
   const last = paragraphs.get(match[3]);
-  if (!first || !last || first.index > last.index || last.index - first.index > 500 ||
+  if (!first || !last || first.index > last.index ||
       units.get(first.unit)?.page !== units.get(last.unit)?.page) return;
   const start = Number(match[2]), end = Number(match[4]);
   if (start >= first.text.length || end < 1 || end > last.text.length ||
@@ -47,5 +47,11 @@ export function quotation(span: string) {
     return p.text.slice(p === first ? start : 0, p === last ? end : undefined);
   }).join("\n");
   if (!text.trim()) return;
-  return { unit: first.unit, last: last.unit, text, words: text.trim().split(/\s+/).length };
+  const words = text.trim().split(/\s+/).length;
+  const category = words === 1 ? "كلمة" :
+    (first !== last || text.trim() === first.text.trim()) ? "فقرة أو أكثر" :
+    /[.؟!…]$/u.test(text.trim()) ? "جملة محتملة" : words <= 3 ? "مصطلح محتمل" : "عبارة";
+  const page = units.get(first.unit)!.page;
+  const book = page.startsWith("pre-") ? "0" : page.startsWith("post-") ? "8" : page.split("-")[0];
+  return { unit: first.unit, last: last.unit, text, words, category, href: "/" + book + "/" + page + "#quote-" + span };
 }

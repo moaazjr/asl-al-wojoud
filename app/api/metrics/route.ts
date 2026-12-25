@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   if (!metric) return new Response(null, { status: 400 });
   try {
     if (!(await permitsMeasurement())) return new Response(null, { status: 403 });
-    await recordMetric(metric);
+    if (await recordMetric(metric) === "unmatched") return new Response(null, { status: 409 });
     return new Response(null, { status: 204 });
   } catch {
     return new Response(null, { status: 503 });
