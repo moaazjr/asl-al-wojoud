@@ -10,6 +10,7 @@
 | [deploy-rollback.md](deploy-rollback.md) | قائمة ما قبل النشر والتراجع والأعطال |
 | [security-review.md](security-review.md) | نتائج مراجعة الحماية مرتبة حسب الأولوية |
 | [report-2026-12-25-followup.md](report-2026-12-25-followup.md) | استكمال 25 ديسمبر: سبب اختفاء جدولَي PR #7، وGA التجريبي، وحسابات الاختبار، وTraefik، والنسخ الدائمة |
+| [report-2026-12-25-live-preview-test.md](report-2026-12-25-live-preview-test.md) | تشخيص اختبار المؤلف الفعلي لمعاينة PR #8: القياس المحلي، متغيرات GA التجريبية الثلاثة، والأقسام الستة المخفية |
 | [codex-handoff-2026-12-25.md](codex-handoff-2026-12-25.md) | رسالة التسليم لـ Codex |
 | [evidence/](evidence/) | أدلة خام: بنية جدولَي الإنتاج وبصمات الترحيلات، دون بيانات |
 
