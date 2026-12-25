@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
@@ -35,9 +36,13 @@ async function run() {
   if (root === repo || root.startsWith(repo + sep)) throw new Error();
   const out = resolve(root, (fixture ? "fixture-" : "ga4-") + Date.now());
   mkdirSync(out, { mode: 0o700 });
-  const save = (name, data) => writeFileSync(join(out,name),data,{mode:0o600});
-  const client = fixture ? null : new BetaAnalyticsDataClient();
-  const manifest = { start, end, fixture, generated: new Date().toISOString(), reports: {} };
+  const checksums = {};
+  const save = (name, data) => {
+    writeFileSync(join(out,name),data,{mode:0o600});
+    if (name !== "manifest.json") checksums[name] = createHash("sha256").update(data).digest("hex");
+  };
+  const client = fixture ? null : new BetaAnalyticsDataClient({ scopes: ["https://www.googleapis.com/auth/analytics.readonly"] });
+  const manifest = { property: fixture ? "synthetic" : property, checksums, start, end, fixture, generated: new Date().toISOString(), reports: {} };
   for (const [name, dims] of Object.entries(reports)) {
     const values = name === "events" ? ["eventCount"] : metrics;
     const columns = [...dims,...values];
