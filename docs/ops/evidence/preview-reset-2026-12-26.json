@@ -1,0 +1,206 @@
+{
+  "branch": "preview-reset-20261226",
+  "endpoint": "ep-crimson-hill-asabp09y",
+  "generatedAt": "2026-12-26T19:11:47.251Z",
+  "tables": [
+    {
+      "table_name": "Discussion"
+    },
+    {
+      "table_name": "Message"
+    },
+    {
+      "table_name": "MetricReceipt"
+    },
+    {
+      "table_name": "Notification"
+    },
+    {
+      "table_name": "PublicComment"
+    },
+    {
+      "table_name": "Question"
+    },
+    {
+      "table_name": "ReadingMetric"
+    },
+    {
+      "table_name": "Session"
+    },
+    {
+      "table_name": "SiteSetting"
+    },
+    {
+      "table_name": "User"
+    },
+    {
+      "table_name": "_prisma_migrations"
+    }
+  ],
+  "migrations": [
+    {
+      "migration_name": "20260106000000_init",
+      "finished_at": "2026-12-26T18:43:56.795Z",
+      "applied_steps_count": 0
+    },
+    {
+      "migration_name": "20261015000000_add_public_comments",
+      "finished_at": "2026-12-26T18:43:57.557Z",
+      "applied_steps_count": 0
+    },
+    {
+      "migration_name": "20261026000000_add_questions_and_site_settings",
+      "finished_at": "2026-12-26T18:43:58.819Z",
+      "applied_steps_count": 0
+    },
+    {
+      "migration_name": "20261106000000_public_comment_admin_reply",
+      "finished_at": "2026-12-26T18:44:00.020Z",
+      "applied_steps_count": 1
+    },
+    {
+      "migration_name": "20261221000000_reading_metrics",
+      "finished_at": "2026-12-26T18:44:01.705Z",
+      "applied_steps_count": 3
+    }
+  ],
+  "readingMetricColumns": [
+    {
+      "column_name": "day",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "edition",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "kind",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "unit",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "campaign",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "span",
+      "data_type": "text",
+      "is_nullable": "NO",
+      "column_default": null
+    },
+    {
+      "column_name": "amount",
+      "data_type": "integer",
+      "is_nullable": "NO",
+      "column_default": "0"
+    }
+  ],
+  "metricReceiptColumns": [
+    {
+      "column_name": "digest",
+      "data_type": "text",
+      "is_nullable": "NO"
+    },
+    {
+      "column_name": "day",
+      "data_type": "text",
+      "is_nullable": "NO"
+    }
+  ],
+  "indexes": [
+    {
+      "indexname": "ReadingMetric_pkey",
+      "indexdef": "CREATE UNIQUE INDEX \"ReadingMetric_pkey\" ON public.\"ReadingMetric\" USING btree (day, edition, kind, unit, campaign, span)"
+    },
+    {
+      "indexname": "MetricReceipt_pkey",
+      "indexdef": "CREATE UNIQUE INDEX \"MetricReceipt_pkey\" ON public.\"MetricReceipt\" USING btree (digest)"
+    },
+    {
+      "indexname": "MetricReceipt_day_idx",
+      "indexdef": "CREATE INDEX \"MetricReceipt_day_idx\" ON public.\"MetricReceipt\" USING btree (day)"
+    }
+  ],
+  "rowCounts": [
+    {
+      "ReadingMetric": "10",
+      "MetricReceipt": "17",
+      "User": "2"
+    }
+  ],
+  "sampleReadingMetricRows": [
+    {
+      "day": "2026-12-26",
+      "kind": "active",
+      "unit": "1-1-1",
+      "amount": 32
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "active",
+      "unit": "1-1-2",
+      "amount": 55
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "engaged",
+      "unit": "1-1",
+      "amount": 1
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "open",
+      "unit": "1-1",
+      "amount": 2
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "reader",
+      "unit": "",
+      "amount": 1
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "seen",
+      "unit": "1-1-1",
+      "amount": 1
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "seen",
+      "unit": "1-1-2",
+      "amount": 1
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "unitEngaged",
+      "unit": "1-1-1",
+      "amount": 1
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "unitEngaged",
+      "unit": "1-1-2",
+      "amount": 1
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "visit",
+      "unit": "",
+      "amount": 2
+    }
+  ]
+}
