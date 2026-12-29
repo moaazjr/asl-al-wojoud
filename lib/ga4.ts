@@ -92,7 +92,7 @@ function isRetryable(error: unknown): boolean {
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function run(label: string, request: ReportRequest): Promise<RunResult> {
+async function runReport(label: string, request: ReportRequest): Promise<RunResult> {
   let lastError: unknown = null;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
@@ -200,7 +200,7 @@ function sortedTop(map: Map<string, AnalyticsBreakdownRow>, limit: number) {
 }
 
 const SECTION_PATH = /^\/(\d+)\/[^/]+\/?$/;
-const CHAPTER_PATH = /^\/([1-7])(\/|$)/;
+const CHAPTER_PATH = /^\/([0-8])(\/|$)/;
 
 const cache = new Map<string, { at: number; value: Ga4Status }>();
 const inFlight = new Map<string, Promise<Ga4Status>>();
@@ -234,6 +234,27 @@ async function fetchGa4Uncached(
   if (!fresh && hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.value;
 
   const { propertyId } = env();
+  const value=await collectReports(period,propertyId,runReport,readRealtime);
+  if (value.state==="ok" && !value.data.partialFailures.length) cache.set(cacheKey,{at:Date.now(),value});
+  return value;
+}
+
+async function readRealtime(property:string) {
+  return withSlot(() =>
+    getClient().runRealtimeReport(
+      { property, metrics: [{ name: "activeUsers" }], minuteRanges: [{ startMinutesAgo: 29, endMinutesAgo: 0 }] },
+      { timeout: 15_000 },
+    ),
+  )
+    .then(([rt]) => toNumber(rt.rows?.[0]?.metricValues?.[0]?.value))
+    .catch((error: unknown) => {
+      console.error("[ga4] realtime report failed:", describeError(error).detail);
+      return null;
+    });
+
+}
+
+export async function collectReports(period: AnalyticsPeriod, propertyId:string, run:typeof runReport, realtime:typeof readRealtime): Promise<Ga4Status> {
   const property = `properties/${propertyId}`;
   const dateRanges = [gaDateRange(period)];
   const eventFilter = {
@@ -243,7 +264,13 @@ async function fetchGa4Uncached(
     },
   };
 
-  const [overviewR, visitorsR, eventsR, dailyR, dailyEventsR, pagesR, sourcesR, countriesR] =
+  const dimensions = [
+    ["deviceCategory", "فئة الجهاز"], ["operatingSystem", "نظام التشغيل"],
+    ["browser", "المتصفح"], ["city", "المدينة التقريبية"],
+    ["sessionDefaultChannelGroup", "قنوات الوصول المدفوعة والطبيعية"],
+    ["newVsReturning", "جلسات الجدد والعائدين"],
+  ];
+  const [overviewR, visitorsR, eventsR, dailyR, dailyEventsR, pagesR, sourcesR, countriesR, audienceR] =
     await Promise.all([
       run("overview", {
         property,
@@ -254,6 +281,7 @@ async function fetchGa4Uncached(
           { name: "newUsers" },
           { name: "sessions" },
           { name: "screenPageViews" },
+          { name: "userEngagementDuration" },
         ],
       }),
       run("visitors", {
@@ -313,26 +341,21 @@ async function fetchGa4Uncached(
         orderBys: [{ metric: { metricName: "activeUsers" }, desc: true }],
         limit: 15,
       }),
+      Promise.all(dimensions.map(([name]) => run(name, {
+        property, dateRanges, dimensions: [{ name }], metrics: [{ name: "sessions" }],
+        orderBys: [{ metric: { metricName: "sessions" }, desc: true }], limit: 15,
+      }))),
     ]);
 
-  const realtimeActiveUsers = await withSlot(() =>
-    getClient().runRealtimeReport(
-      { property, metrics: [{ name: "activeUsers" }], minuteRanges: [{ startMinutesAgo: 29, endMinutesAgo: 0 }] },
-      { timeout: 15_000 },
-    ),
-  )
-    .then(([rt]) => toNumber(rt.rows?.[0]?.metricValues?.[0]?.value))
-    .catch((error: unknown) => {
-      console.error("[ga4] realtime report failed:", describeError(error).detail);
-      return null;
-    });
+  const realtimeActiveUsers = await realtime(property);
 
-  if (!overviewR.res) {
+  if (!overviewR.res && !visitorsR.res && !eventsR.res && !dailyR.res && !dailyEventsR.res && !pagesR.res && !sourcesR.res && !countriesR.res && !audienceR.some(r => r.res) && realtimeActiveUsers == null) {
     const { message, detail } = describeError(overviewR.error);
     return { state: "error", message, detail };
   }
 
   const failed = Object.entries({
+    overview: overviewR,
     visitors: visitorsR,
     events: eventsR,
     daily: dailyR,
@@ -343,12 +366,16 @@ async function fetchGa4Uncached(
   })
     .filter(([, r]) => !r.res);
   const partialFailures = failed.map(([name]) => name);
+  if (realtimeActiveUsers == null) partialFailures.push("realtime");
+  audienceR.forEach((result, i) => {
+    if (!result.res) partialFailures.push(dimensions[i][1]);
+  });
   const partialFailureDetails = failed.map(([name, r]) => {
     const { message, detail } = describeError(r.error);
     return { report: name, message, detail };
   });
 
-  const ov = overviewR.res.rows?.[0]?.metricValues ?? [];
+  const ov = overviewR.res?.rows?.[0]?.metricValues ?? [];
   const overview: AnalyticsOverview = {
     activeUsers: toNumber(ov[0]?.value),
     totalUsers: toNumber(ov[1]?.value),
@@ -414,7 +441,7 @@ async function fetchGa4Uncached(
     add(pages, path, title && title !== "(not set)" ? title : path, path);
     if (SECTION_PATH.test(path)) add(sections, path, title || path, path);
     const chapter = CHAPTER_PATH.exec(path)?.[1];
-    if (chapter) add(chapters, chapter, `الباب ${chapter}`, `/${chapter}`);
+    if (chapter) add(chapters, chapter, chapter === "0" ? "المقدّمات" : chapter === "8" ? "خاتمة الكتاب" : `الباب ${chapter}`, `/${chapter}`);
   }
 
   const rawSources: AnalyticsBreakdownRow[] = (sourcesR.res?.rows ?? []).map((row) => ({
@@ -430,6 +457,17 @@ async function fetchGa4Uncached(
   }
 
   const data: Ga4Data = {
+    fetchedAt: new Date().toISOString(),
+    engagementPerSession: overview.sessions && ov[5]?.value != null
+      ? Math.round(toNumber(ov[5].value) / overview.sessions) : null,
+    audience: audienceR.map(({ res }, i) => ({
+      title: dimensions[i][1],
+      unavailable: !res,
+      rows: (res?.rows ?? []).map(row => ({
+        label: row.dimensionValues?.[0]?.value || "غير محدد",
+        value: toNumber(row.metricValues?.[0]?.value),
+      })).filter(row => dimensions[i][0] !== "city" || row.value >= 10),
+    })),
     propertyId,
     realtimeActiveUsers,
     overview,
@@ -451,6 +489,6 @@ async function fetchGa4Uncached(
   };
 
   const value: Ga4Status = { state: "ok", data };
-  if (partialFailures.length === 0) cache.set(cacheKey, { at: Date.now(), value });
+
   return value;
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { researchReference } from "@/lib/citation";
 import { emit } from "@/lib/metrics/client";
 
 export function CopyUnit() {
@@ -24,13 +25,16 @@ export function CopyUnit() {
       onClick={async () => {
         const heading = document.getElementById(slug);
         if (!heading) return;
+        const title = options.find(o => o.slug === slug)?.title;
+        if (!title) return;
+        const reference = researchReference(title, location.pathname, slug);
         const nodes = document.querySelectorAll<HTMLElement>("[data-passage],[data-unit-heading],[data-unit-description]");
         const parts = Array.from(nodes).filter(node => {
           const key = node.dataset.passage?.split(":")[0] ?? node.dataset.root ?? node.dataset.unitDescription ?? node.id;
           return key === slug || key.startsWith(slug + "-");
         }).map(node => node.textContent);
         try {
-          await navigator.clipboard.writeText(parts.join("\n\n"));
+          await navigator.clipboard.writeText([...parts, reference].join("\n\n"));
           emit("full", slug);
           setMessage("تم نسخ البحث");
         } catch {

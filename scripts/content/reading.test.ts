@@ -74,6 +74,18 @@ test("reading edition resolves exact UTF-16 spans and rejects unrelated inputs",
   }
 });
 
+test("aggregate readings independently and show first copy", async () => {
+  const { aggregate } = await import("../../lib/metrics/report");
+  const row = { kind: "selection", unit: "1-0", campaign: "", span: "1-0:0:0@0~1-0:0:0@3", amount: 1 };
+  assert.equal(aggregate([row]).quotes.length, 1);
+  const report = aggregate([{ ...row, amount: 10 }, { ...row, unit: "1-1-3", kind: "active", span: "", amount: 15 }]);
+  assert.equal(report.quotes[0].text, "بسم");
+  assert.equal(report.sections[0].key, "1-1-3");
+  assert.equal(report.pages[0].key, "1-1");
+  assert.equal(report.books[0].counts.active, 15);
+  assert.equal(report.campaigns.length, 0);
+});
+
 import { measurable, sessionReady, setVerified } from "../../lib/session-measurement";
 
 test("measurement requires a verified guest or reader and stops on invalidation", () => {
@@ -90,6 +102,68 @@ test("measurement requires a verified guest or reader and stops on invalidation"
   assert.equal(sessionReady(), false);
 });
 
+test("GA4 preview never falls back to the official destination", async () => {
+  const { official, analyticsMode } = await import("../../lib/analytics-environment");
+  assert.equal(analyticsMode("production", "preview", "https://" + official), "off");
+  assert.equal(analyticsMode("preview", "preview", "https://" + official), "off");
+});
+
+test("campaign source uses exact domains and an allowlist", async () => {
+  const { landing, sourceKey } = await import("../../lib/metrics/attribution");
+  const resolve = (search: string, ref = "") => landing(search, ref, "example.test", ["trial"]);
+  assert.equal(resolve("?utm_campaign=TRIAL&utm_source=fb&utm_medium=paid_social"), "trial|facebook|paid_social");
+  assert.equal(resolve("?utm_campaign=other"), "");
+  assert.equal(resolve("?utm_campaign=trial&utm_campaign=other"), "");
+  assert.equal(resolve("", "https://l.instagram.com/post"), "|instagram|referral");
+  assert.equal(resolve("", "https://facebook.com.invalid/"), "");
+  assert.equal(resolve("", "https://example.test/toc"), null);
+  assert.equal(sourceKey("trial|facebook|paid_social", ["trial"]), "trial|facebook|paid_social");
+  assert.equal(sourceKey("trial|facebook|private", ["trial"]), "");
+});
+
+test("GA4 grouping rejects misleading substrings and recognizes Zenodo", async () => {
+  const { groupSource } = await import("../../lib/ga4");
+  assert.equal(groupSource("l.facebook.com"), "Facebook");
+  assert.equal(groupSource("facebook.com.example.org"), "facebook.com.example.org");
+  assert.equal(groupSource("zenodo.org"), "Zenodo");
+  assert.equal(groupSource("notinstagram"), "notinstagram");
+});
+
+test("first word, daily totals, location and content rankings exclude reference clicks", async () => {
+  const { aggregate } = await import("../../lib/metrics/report");
+  const row = { unit: "1-1-3", kind: "selection", campaign: "", amount: 1, span: "1-1-3:0:0@0~1-1-3:0:0@2" };
+  const report = aggregate([{ ...row, day: "2026-12-23" }, { ...row, day: "2026-12-24", amount: 2 },
+    { ...row, kind: "full", span: "" }, { ...row, kind: "reference", unit: "1-1", span: "" }]);
+  assert.equal(report.quotes.length, 1);
+  assert.equal(report.quotes[0].category, "كلمة");
+  assert.equal(report.quotes[0].href, "/1/1-1#quote-" + row.span);
+  assert.deepEqual(report.quotes[0].days, {"2026-12-23": 1, "2026-12-24": 2});
+  for (const ranking of [report.sections,report.pages,report.books]) {
+    assert.equal(ranking[0].counts.copies, 4);
+    assert.equal(ranking[0].counts.selection, 3);
+  }
+  assert.equal(report.totals.reference, 1);
+  assert.equal(report.campaigns.length, 0);
+});
+
+test("passage links resolve to actual chapter paths including long same-page selections", async () => {
+  const { bookIndex, quotation } = await import("../../lib/metrics/book");
+  const { getAllChapterSlugs } = await import("../../lib/content");
+  const paths = new Set(getAllChapterSlugs().map(x => "/" + x.bookNumber + "/" + x.slug));
+  const { sequence, paragraphs } = bookIndex();
+  const visited = new Set();
+  for (const key of sequence) {
+    const p = paragraphs.get(key)!;
+    if (visited.has(p.unit) || !p.text.trim()) continue;
+    const q = quotation(key + "@0~" + key + "@" + p.text.length);
+    assert.ok(q && paths.has(q.href.split("#")[0]), key);
+    visited.add(p.unit);
+  }
+  assert.ok(visited.size > 600);
+  const keys = sequence.filter(key => key.startsWith("3-3-") || key.startsWith("3-3:"));
+  assert.ok(quotation(keys[0] + "@0~" + keys[510] + "@1"));
+  assert.equal(quotation(sequence[0] + "@0~" + keys[510] + "@1"), undefined);
+});
 test("GA4 requires explicit, distinct destinations", async () => {
   const { measurementId, official } = await import("../../lib/analytics-environment");
   const live = "G-EXAMPLE123";
@@ -121,4 +195,61 @@ test("edge keeps a single quota per observed peer and separates readers", async 
   assert.equal(hit("198.51.100.2, 192.0.2.1"), true);
   assert.equal(hit("198.51.100.3, 192.0.2.1"), false);
   assert.equal(hit("192.0.2.2"), true);
+});
+
+test("preview reports cover legacy and local metrics without mixing production", async () => {
+  const { previewAnalytics, previewReading, canPreviewReports } = await import("../../lib/metrics/demo");
+  const period = { startDate: "2026-12-01", endDate: "2026-12-07", key: "custom" } as const;
+  const report = previewAnalytics(period);
+  assert.equal(canPreviewReports(), process.env.VERCEL_ENV === "preview" && process.env.NEXT_PUBLIC_ANALYTICS_ENV === "preview");
+  assert.equal(report.ga4.state, "ok");
+  assert.equal(report.ga4.data.daily.length,7);
+  assert.equal(report.comments?.daily.length,7);
+  for (const list of [report.ga4.data.topPages,report.ga4.data.topSections,report.ga4.data.topChapters,report.ga4.data.countries,report.ga4.data.sources,report.ga4.data.rawSources]) assert.ok(list.length);
+  const local = previewReading(period);
+  assert.equal(local.series.length,7);
+  assert.ok(local.quotes.length > 7);
+  assert.equal(local.totals.selection,local.quotes.reduce((sum,q)=>sum+q.amount,0));
+  assert.ok(Object.values(local.totals).every(Number.isFinite));
+});
+
+test("author review: calendar, audience totals, all levels and phase consistency",async()=>{
+  const {previewAnalytics,previewReading}=await import("../../lib/metrics/demo");
+  const period={key:"custom",startDate:"2026-11-26",endDate:"2026-12-25"} as const;
+  const {comments,ga4}=previewAnalytics(period);
+  assert.equal(ga4.state,"ok");
+  const ga=ga4.data;
+  assert.ok(comments);
+  assert.equal(comments.total,comments.approved+comments.pending+comments.rejected);
+  assert.equal(comments.submittedInPeriod,comments.daily.reduce((s,d)=>s+d.value,0));
+  for (const r of [...ga.audience.map(a=>a.rows),ga.sources,ga.rawSources]) assert.equal(r.reduce((s,d)=>s+d.value,0),ga.overview.sessions);
+  assert.equal(new Set(ga.audience.map(a=>a.rows[0].value)).size,6);
+  assert.ok(ga.daily.some(d=>!d.activeUsers));
+  const report=previewReading(period);
+  assert.equal(report.previous.lt,period.startDate);
+  assert.equal(report.previous.gte,"2026-10-27");
+  assert.deepEqual(report.books.map(b=>b.num).sort(),["1","2","3","4","5","6","7"]);
+  for (const rows of [report.books,report.pages,report.sections]) {
+    assert.equal(new Set(rows.map(r=>r.num)).size,rows.length);
+    for(const k of ["active","selection","full","seen","jump"]) assert.equal(rows.reduce((s,r)=>s+(r.counts[k]??0),0),report.totals[k]);
+  }
+  for(const c of report.campaigns.filter(c=>c.info)) {
+    const window=report.sourceWindows.find(w=>w.source===c.source && w.start===c.info?.start && w.end===c.info?.end);
+    assert.ok(window);
+    assert.equal(Object.values(window.phases).reduce((a,b)=>a+b,0),report.sources.find(s=>s.key===c.source)?.counts.visit);
+    assert.ok(c.costVisit);
+  }
+  const changes=Object.keys(report.totals).map(k=>Math.sign(report.totals[k]-report.prior[k]));
+  assert.deepEqual(new Set(changes),new Set([-1,0,1]));
+});
+
+test("search only accepts approved IDs or the anonymous bucket",async()=>{
+  const {validateMetric}=await import("../../lib/metrics/store");
+  const {bookIndex}=await import("../../lib/metrics/book");
+  const {termCode}=await import("../../lib/metrics/terms");
+  const input={kind:"search",edition:bookIndex().edition,id:crypto.randomUUID()};
+  assert.equal(termCode("name@example.test"),"other");
+  assert.ok(validateMetric({...input,span:"other"}));
+  assert.equal(validateMetric({...input,span:"name@example.test"}),undefined);
+  assert.equal(validateMetric({...input,kind:"searchOpen",span:""}),undefined);
 });

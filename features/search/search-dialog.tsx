@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { termCode } from "@/lib/metrics/terms";
 import { emit } from "@/lib/metrics/client";
 import { isUnnumberedBookBoundary } from "@/lib/route";
 import { buildSearchRegex, extractSnippet } from "@/lib/arabic";
@@ -161,17 +162,42 @@ export function SearchDialog({
     return search(query, 10);
   }, [ready, query, search]);
 
+  const measured = React.useRef<{id:string;code:string;sent:Promise<boolean>} | null>(null);
   React.useEffect(() => {
+    measured.current=null;
     if (!open || !ready || !query.trim()) return;
-    const timer = setTimeout(() => emit(results.length ? "search" : "noResults"), 800);
+    const timer = setTimeout(() => {
+      const code=termCode(query);
+      const id=crypto.randomUUID();
+      const sent=emit(results.length ? "search" : "noResults","",1,code,id);
+      if (sent && results.length) measured.current={id,code,sent};
+    }, 800);
     return () => clearTimeout(timer);
   }, [open, query, ready, results.length]);
 
   const navigate = React.useCallback(
     (doc: SearchDoc) => {
+      const measurement=measured.current;
+      measured.current=null;
       onOpenChange(false);
-
       const { pathname, anchorId } = searchTarget(doc);
+      if (measurement) void measurement.sent.then(ok=>{
+        if (!ok) return;
+        const until=performance.now()+12000;
+        const check=()=>{
+          if (performance.now()>until) return;
+          const el=document.getElementById(anchorId);
+          if (location.pathname===pathname && el && !document.hidden) {
+            const rect=el.getBoundingClientRect();
+            if (rect.top<innerHeight && rect.bottom>0) {
+              emit("searchOpen","",1,measurement.code,measurement.id);
+              return;
+            }
+          }
+          window.setTimeout(check,120);
+        };
+        check();
+      });
 
       // Already on the target page: scroll directly to the exact heading. This
       // covers the same-page case (where the URL/pathname wouldn't change).

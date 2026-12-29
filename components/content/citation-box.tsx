@@ -3,13 +3,10 @@
 import * as React from "react";
 import { Copy, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { buildCitation } from "@/lib/citation";
 import { CopyUnit } from "./copy-unit";
 import { emit } from "@/lib/metrics/client";
 import { siteConfig } from "@/data/site";
-
-function buildCitation(title: string) {
-  return `${siteConfig.author}، «${title}»، ${siteConfig.workTitle}، ${siteConfig.attributionPlace} ${siteConfig.attributionYear}.${siteConfig.doi ? `\n${siteConfig.doi}` : ""}`;
-}
 
 export function CitationBox({ title }: { title: string }) {
   const [copied, setCopied] = React.useState(false);

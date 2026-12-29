@@ -135,6 +135,9 @@ export interface CommentStats {
 }
 
 export interface Ga4Data {
+  fetchedAt: string;
+  audience: { title: string; rows: AnalyticsBreakdownRow[]; unavailable: boolean }[];
+  engagementPerSession: number | null;
   propertyId: string;
   realtimeActiveUsers: number | null;
   overview: AnalyticsOverview;

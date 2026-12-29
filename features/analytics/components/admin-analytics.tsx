@@ -25,9 +25,12 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { StatCard } from "@/features/dashboard/components/stat-card";
+import { localEnabled } from "@/lib/measurement";
+import { ReadingPanel } from "./reading-panel";
 import { TrendChart, BreakdownList } from "./trend-chart";
 import {
   ANALYTICS_PRESETS,
+  resolvePeriod,
   shiftIsoDate,
   todayIso,
   type AnalyticsPreset,
@@ -58,7 +61,24 @@ interface Query {
   end?: string;
 }
 
-export function AdminAnalytics() {
+function IndependentComments({ url }: { url: string }) {
+  const [stats, setStats] = React.useState<AnalyticsResponse["comments"]>();
+  React.useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => { controller.abort(); setStats(null); }, 20000);
+    fetch(url, { signal: controller.signal, cache: "no-store" }).then(async response => {
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      if (!controller.signal.aborted) setStats(result.comments ?? null);
+    }).catch(() => { if (!controller.signal.aborted) setStats(null); }).finally(() => clearTimeout(timer));
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [url]);
+  return stats === undefined ? <p>جارٍ جلب التعليقات…</p> :
+    <CommentsBlock demo={url.endsWith("demo=1")} stats={stats} error="إحصاءات التعليقات غير متاحة حاليًا." />;
+}
+
+export function AdminAnalytics({ allowDemo = false }: { allowDemo?: boolean }) {
+  const [demo, setDemo] = React.useState(false);
   const [query, setQuery] = React.useState<Query>({ range: "30" });
   const [customOpen, setCustomOpen] = React.useState(false);
   const [customStart, setCustomStart] = React.useState(() => shiftIsoDate(todayIso(), -13));
@@ -70,14 +90,18 @@ export function AdminAnalytics() {
 
   React.useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     const params = new URLSearchParams({ range: query.range });
     if (query.range === "custom" && query.start && query.end) {
       params.set("start", query.start);
       params.set("end", query.end);
     }
+    params.set("source", "ga4");
+    if (demo) params.set("demo","1");
     if (reload.fresh) params.set("fresh", "1");
 
     fetch(`/api/admin/analytics?${params.toString()}`, {
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(60000)]),
       credentials: "same-origin",
       cache: "no-store",
     })
@@ -86,6 +110,7 @@ export function AdminAnalytics() {
         if (!response.ok) {
           throw new Error(body?.error ?? "تعذّر جلب بيانات التحليلات.");
         }
+        if (!body?.ga4 || !body.period) throw new Error("استجابة Google غير مكتملة");
         return body as AnalyticsResponse;
       })
       .then((payload) => {
@@ -103,12 +128,15 @@ export function AdminAnalytics() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [query, reload]);
+  }, [query, reload, demo]);
 
   function selectPreset(range: AnalyticsPreset) {
     setCustomOpen(false);
-    if (query.range === range) return;
+    if (query.range === range && !error) return;
+    setData(null);
+    setError(null);
     setLoading(true);
     setQuery({ range });
   }
@@ -116,18 +144,23 @@ export function AdminAnalytics() {
   function applyCustom(e: React.FormEvent) {
     e.preventDefault();
     if (!customStart || !customEnd) return;
+    setData(null);
+    setError(null);
     setLoading(true);
     setQuery({ range: "custom", start: customStart, end: customEnd });
   }
 
   function refresh() {
+    setData(null);
+    setError(null);
     setLoading(true);
     setReload((r) => ({ key: r.key + 1, fresh: true }));
   }
 
   const ga4 = data?.ga4;
   const ga = ga4?.state === "ok" ? ga4.data : null;
-  const comments = data?.comments ?? null;
+  const period = resolvePeriod(query.range, query.start ?? null, query.end ?? null);
+  const requestKey = JSON.stringify([query, reload.key, demo]);
 
   return (
     <div className="space-y-6">
@@ -229,13 +262,25 @@ export function AdminAnalytics() {
         </form>
       )}
 
+      {allowDemo && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+        <strong>{demo ? "عرض تجريبي · جميع الأرقام اصطناعية ولا تُحفظ" : "معاينة معزولة · البيانات المتاحة من مصادر الاختبار"}</strong>
+        <button type="button" aria-pressed={demo} className="rounded-lg bg-accent px-4 py-2 text-paper" onClick={() => {setDemo(!demo); refresh();}}>
+          {demo ? "العودة لبيانات المعاينة" : "عرض بيانات اصطناعية"}
+        </button>
+      </div>}
+      {"error" in period ? <p role="alert">{period.error}</p> : <>
+        {localEnabled || demo ? <ReadingPanel key={"reading"+requestKey} period={period} demo={demo} /> :
+          <p>القياس المحلي غير مفعّل في هذه البيئة.</p>}
+        <IndependentComments key={"comments"+requestKey} url={`/api/admin/analytics?source=comments&range=custom&start=${period.startDate}&end=${period.endDate}&demo=${Number(demo)}`} />
+      </>}
+      <h2 className="font-kufi text-lg font-bold text-ink">الزيارات والجمهور · {demo ? "محاكاة GA4" : "Google Analytics"}</h2>
       {loading && !data && <AnalyticsSkeleton />}
 
       {error && <ErrorState message={error} onRetry={refresh} />}
 
       {data && (
         <div className={cn("space-y-6 transition-opacity", loading && "opacity-60")} aria-busy={loading}>
-          <CommentsBlock stats={comments} error={data.commentsError} />
+
 
           {ga4?.state === "not-configured" && <SetupRequiredState missing={ga4.missing} />}
           {ga4?.state === "error" && (
@@ -255,9 +300,11 @@ export function AdminAnalytics() {
 }
 
 function CommentsBlock({
+  demo,
   stats,
   error,
 }: {
+  demo:boolean;
   stats: AnalyticsResponse["comments"];
   error?: string;
 }) {
@@ -283,10 +330,11 @@ function CommentsBlock({
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="grid grid-cols-2 gap-4 lg:col-span-2">
-          <StatCard label="تعليقات مُرسلة في الفترة" value={fmt(stats.submittedInPeriod)} icon={MessageSquareText} />
-          <StatCard label="بانتظار المراجعة" value={fmt(stats.pending)} icon={Hourglass} tone="amber" hint="الإجمالي الحالي" />
-          <StatCard label="معتمدة" value={fmt(stats.approved)} icon={CheckCircle2} tone="emerald" hint="الإجمالي الحالي" />
-          <StatCard label="مرفوضة" value={fmt(stats.rejected)} icon={XCircle} tone="sky" hint="الإجمالي الحالي" />
+          <p className="col-span-2 text-sm">{demo?"محاكاة اصطناعية":"قاعدة التعليقات"} · الحالات الحالية لكل الفترات مجموعها {fmt(stats.total)}. المرسل خلال الفترة جزء مستقل في العرض ولا يُضاف إلى الرصيد.</p>
+          <StatCard label="تعليقات مُرسلة في الفترة" hint={stats.daily[0]?.date+" – "+stats.daily.at(-1)?.date} value={fmt(stats.submittedInPeriod)} icon={MessageSquareText} />
+          <StatCard label="بانتظار المراجعة" value={fmt(stats.pending)} icon={Hourglass} tone="amber" hint="الحالة الآن · كل الفترات" />
+          <StatCard label="معتمدة" value={fmt(stats.approved)} icon={CheckCircle2} tone="emerald" hint="الحالة الآن · كل الفترات" />
+          <StatCard label="مرفوضة" value={fmt(stats.rejected)} icon={XCircle} tone="sky" hint="الحالة الآن · كل الفترات" />
         </div>
         <TrendChart title="التعليقات المرسلة يوميًا" data={stats.daily} tone="default" />
       </div>
@@ -296,9 +344,10 @@ function CommentsBlock({
 
 function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeKey }) {
   const { overview, visitors, daily } = data;
-  const noDataEver =
+  const summaryMissing = data.partialFailures.includes("overview");
+  const noDataEver = !summaryMissing && data.realtimeActiveUsers !== null &&
     !data.partialFailures.includes("visitors") && visitors.allTime === 0 && overview.screenPageViews === 0 && !data.realtimeActiveUsers;
-  const awaitingProcessing =
+  const awaitingProcessing = !summaryMissing &&
     !data.partialFailures.includes("visitors") && visitors.allTime === 0 && overview.screenPageViews === 0 && (data.realtimeActiveUsers ?? 0) > 0;
   const periodLabel = rangeKey === "custom" ? "في الفترة المختارة" : rangeKey === "today" ? "اليوم" : `آخر ${PRESET_LABEL[rangeKey as AnalyticsPreset]}`;
 
@@ -314,7 +363,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
             <p className="text-xs leading-relaxed">
               إن كان الموقع قد نُشر حديثًا بمعرّف القياس الصحيح، فهذا طبيعي: يعالج Google Analytics البيانات
               خلال 24 إلى 48 ساعة، ويمكنك رؤية الزيارات الحالية فورًا من «التقارير ← الوقت الفعلي» داخل GA4.
-              إن استمرّ ذلك أكثر من يومين، فتأكّد أن معرّف القياس في الموقع (G-C83FD7LGXN)
+              إن استمرّ ذلك أكثر من يومين، فتأكّد أن معرّف القياس في الموقع
               هو نفسه معرّف مصدر البيانات داخل الخاصية {data.propertyId}.
             </p>
           </div>
@@ -355,14 +404,14 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <StatCard
             label="نشطون خلال ٣٠ دقيقة"
-            value={data.realtimeActiveUsers == null ? "—" : fmt(data.realtimeActiveUsers)}
+            value={data.partialFailures.includes("realtime") || data.realtimeActiveUsers == null ? "غير متاح" : fmt(data.realtimeActiveUsers)}
             icon={Radio}
             tone="emerald"
             hint="قد تتأخر التحديثات ٥ دقائق"
           />
-          <StatCard label="زوّار اليوم" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.today)} icon={CalendarClock} tone="sky" />
-          <StatCard label="زوّار آخر ٧ أيام" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.last7Days)} icon={CalendarDays} tone="sky" />
-          <StatCard label="زوّار آخر ٣٠ يومًا" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.last30Days)} icon={CalendarRange} tone="sky" />
+          <StatCard label="النشطون اليوم" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.today)} icon={CalendarClock} tone="sky" />
+          <StatCard label="النشطون آخر ٧ أيام" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.last7Days)} icon={CalendarDays} tone="sky" />
+          <StatCard label="النشطون آخر ٣٠ يومًا" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.last30Days)} icon={CalendarRange} tone="sky" />
           <StatCard label="النشطون عبر التاريخ" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.allTime)} icon={Globe2} tone="emerald" hint="منذ بدء التتبّع" />
         </div>
       </section>
@@ -372,30 +421,37 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
           مؤشّرات الفترة ({periodLabel})
         </h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
-          <StatCard label="إجمالي المستخدمين في الفترة" value={fmt(overview.totalUsers)} icon={Users} />
-          <StatCard label="الزوّار النشطون" value={fmt(overview.activeUsers)} icon={Users} tone="sky" />
-          <StatCard label="زوّار جدد" value={fmt(overview.newUsers)} icon={UserPlus} tone="emerald" />
-          <StatCard label="الجلسات" value={fmt(overview.sessions)} icon={Activity} />
-          <StatCard label="مشاهدات الصفحات" value={fmt(overview.screenPageViews)} icon={Eye} tone="amber" />
+          <StatCard label="إجمالي المستخدمين في الفترة" value={summaryMissing ? "غير متاح" : fmt(overview.totalUsers)} icon={Users} />
+          <StatCard label="الزوّار النشطون" value={summaryMissing ? "غير متاح" : fmt(overview.activeUsers)} icon={Users} tone="sky" />
+          <StatCard label="زوّار جدد" value={summaryMissing ? "غير متاح" : fmt(overview.newUsers)} icon={UserPlus} tone="emerald" />
+          <StatCard label="متوسط التفاعل بالثواني للجلسة" value={summaryMissing || data.engagementPerSession == null ? "غير متاح" : fmt(data.engagementPerSession)} icon={Activity} />
+          <StatCard label="الجلسات" value={summaryMissing ? "غير متاح" : fmt(overview.sessions)} icon={Activity} />
+          <StatCard label="مشاهدات الصفحات" value={summaryMissing ? "غير متاح" : fmt(overview.screenPageViews)} icon={Eye} tone="amber" />
           <StatCard label="فتح صفحات القراءة" value={data.partialFailures.includes("events") ? "غير متاح" : fmt(overview.chapterOpen)} icon={BookOpenCheck} tone="emerald" hint="حدث chapter_open" />
           <StatCard label="نقرات تحميل PDF" value={data.partialFailures.includes("events") ? "غير متاح" : fmt(overview.pdfDownload)} icon={FileDown} hint="حدث pdf_download" />
         </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {!data.partialFailures.includes("daily") && !data.partialFailures.includes("daily") && <TrendChart title="الزوّار النشطون يوميًا" tone="sky" data={daily.map((p) => ({ date: p.date, value: p.activeUsers }))} />}
-        {!data.partialFailures.includes("daily") && !data.partialFailures.includes("daily") && <TrendChart title="مشاهدات الصفحات يوميًا" tone="amber" data={daily.map((p) => ({ date: p.date, value: p.screenPageViews }))} />}
-        {!data.partialFailures.includes("dailyEvents") && !data.partialFailures.includes("daily") && <TrendChart title="فتح صفحات القراءة يوميًا" tone="emerald" data={daily.map((p) => ({ date: p.date, value: p.chapterOpen }))} />}
-        {!data.partialFailures.includes("dailyEvents") && !data.partialFailures.includes("daily") && <TrendChart title="نقرات تحميل PDF يوميًا" data={daily.map((p) => ({ date: p.date, value: p.pdfDownload }))} />}
+        {data.partialFailures.includes("daily") && <p>رسما النشطين والمشاهدات غير متاحين.</p>}
+        {data.partialFailures.includes("dailyEvents") && <p>رسما الفتح والتنزيل غير متاحين.</p>}
+        {!data.partialFailures.includes("daily") && <TrendChart title="الزوّار النشطون يوميًا" formatValue={v => fmt(v)} sumLabel="مجموع الأيام" tone="sky" data={daily.map((p) => ({ date: p.date, value: p.activeUsers }))} />}
+        {!data.partialFailures.includes("daily") && <TrendChart title="مشاهدات الصفحات يوميًا" tone="amber" data={daily.map((p) => ({ date: p.date, value: p.screenPageViews }))} />}
+        {!data.partialFailures.includes("dailyEvents") && <TrendChart title="فتح صفحات القراءة يوميًا" tone="emerald" data={daily.map((p) => ({ date: p.date, value: p.chapterOpen }))} />}
+        {!data.partialFailures.includes("dailyEvents") && <TrendChart title="نقرات تحميل PDF يوميًا" data={daily.map((p) => ({ date: p.date, value: p.pdfDownload }))} />}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.sources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" showShare />
-        <BreakdownList title="الزوّار حسب الدولة" rows={data.countries} emptyLabel={data.partialFailures.includes("countries") ? "غير متاح" : "لا توجد بيانات جغرافية بعد."} showShare />
-        <BreakdownList title="أكثر الأبواب زيارةً" rows={data.topChapters} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات للأبواب بعد."} tone="emerald" />
-        <BreakdownList title="صفحات القراءة الأكثر مشاهدة" rows={data.topSections} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات لصفحات القراءة بعد."} tone="emerald" />
-        <BreakdownList title="أكثر الصفحات زيارةً" rows={data.topPages} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات صفحات بعد."} tone="amber" />
-        <BreakdownList title="المصادر التفصيلية" rows={data.rawSources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" />
+        <p className="text-xs text-ink-soft lg:col-span-2">يعتمد ترتيب صفحات القراءة على مسار الصفحة. راجع «القراءة» ثم «الوحدات والمباحث» لقياس ظهور المبحث ووقت القراءة داخله.</p>
+        <p className="text-xs text-ink-soft lg:col-span-2">جلب GA4 بتوقيت دمشق {new Date(data.fetchedAt).toLocaleString("ar",{timeZone:"Asia/Damascus"})}. تُحجب المدن دون عشر جلسات. النسب محسوبة من الصفوف المعروضة. قد يتكرر الزائر في مجموع الأيام.</p>
+        {data.audience.map(item => <BreakdownList key={item.title} title={item.title + " · جلسات"} rows={item.unavailable ? [] : item.rows}
+          emptyLabel={item.unavailable ? "غير متاح" : "لا توجد بيانات قابلة للعرض"} />)}
+        <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.partialFailures.includes("sources") ? [] : data.sources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" showShare />
+        <BreakdownList title="النشطون حسب الدولة" rows={data.partialFailures.includes("countries") ? [] : data.countries} emptyLabel={data.partialFailures.includes("countries") ? "غير متاح" : "لا توجد بيانات جغرافية بعد."} showShare />
+        <BreakdownList title="الأبواب والمقدّمات والخاتمة حسب المشاهدات" rows={data.partialFailures.includes("pages") ? [] : data.topChapters} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات للأبواب بعد."} tone="emerald" />
+        <BreakdownList title="صفحات القراءة الأكثر مشاهدة · الفصول" rows={data.partialFailures.includes("pages") ? [] : data.topSections} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات لصفحات القراءة بعد."} tone="emerald" />
+        <BreakdownList title="أكثر الصفحات زيارةً" rows={data.partialFailures.includes("pages") ? [] : data.topPages} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات صفحات بعد."} tone="amber" />
+        <BreakdownList title="المصادر التفصيلية" rows={data.partialFailures.includes("sources") ? [] : data.rawSources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" />
       </div>
     </div>
   );
