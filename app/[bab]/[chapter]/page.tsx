@@ -109,7 +109,7 @@ export default async function ChapterPage({
         {opening.length > 0 && (
           <div className="mb-8 space-y-3 border-b border-line pb-6 text-center">
             {opening.map((line, i) => (
-              <p key={i} className={i === opening.length - 1 ? "font-amiri text-3xl font-bold text-ink sm:text-4xl" : i === opening.length - 2 ? "font-kufi text-sm font-semibold text-accent" : "font-amiri text-2xl text-ink"}>{line}</p>
+              <p data-passage={[chapterData.slug, i, 0].join(":")} key={i} className={i === opening.length - 1 ? "font-amiri text-3xl font-bold text-ink sm:text-4xl" : i === opening.length - 2 ? "font-kufi text-sm font-semibold text-accent" : "font-amiri text-2xl text-ink"}>{line}</p>
             ))}
           </div>
         )}
@@ -119,13 +119,13 @@ export default async function ChapterPage({
           </span>
         )}
         <div className="flex items-start gap-2">
-          <h1 className="flex-1 font-amiri text-3xl font-bold leading-snug text-ink sm:text-4xl">
+          <h1 data-unit-heading="" data-root={chapterData.slug} className="flex-1 font-amiri text-3xl font-bold leading-snug text-ink sm:text-4xl">
             {chapterData.title}
           </h1>
           <CopyLinkButton anchor={chapterData.slug} className="mt-2" />
         </div>
         {chapterData.desc && (
-          <p className="mt-3 max-w-2xl font-naskh text-[0.95rem] leading-loose text-ink-soft">
+          <p data-unit-description={chapterData.slug} className="mt-3 max-w-2xl font-naskh text-[0.95rem] leading-loose text-ink-soft">
             {toUthmaniQuranSpans(chapterData.desc)}
           </p>
         )}
@@ -147,7 +147,7 @@ export default async function ChapterPage({
 
       {readerBlocks.length > 0 && (
         <div className="mt-6">
-          <ContentRenderer blocks={readerBlocks} />
+          <ContentRenderer blocks={readerBlocks} unit={chapterData.slug} offset={count} />
         </div>
       )}
       <ChapterContent

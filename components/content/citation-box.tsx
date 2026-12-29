@@ -3,6 +3,8 @@
 import * as React from "react";
 import { Copy, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { CopyUnit } from "./copy-unit";
+import { emit } from "@/lib/metrics/client";
 import { siteConfig } from "@/data/site";
 
 function buildCitation(title: string) {
@@ -15,6 +17,7 @@ export function CitationBox({ title }: { title: string }) {
   const onCopy = React.useCallback(async () => {
     try {
       await navigator.clipboard.writeText(buildCitation(title));
+      emit("reference", document.querySelector("[data-chapter-id]")?.id);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -60,10 +63,11 @@ export function CitationBox({ title }: { title: string }) {
         ) : (
           <>
             <Copy className="h-3.5 w-3.5" />
-            نسخ
+            نسخ المرجع العلمي
           </>
         )}
       </button>
+      <CopyUnit />
     </div>
   );
 }

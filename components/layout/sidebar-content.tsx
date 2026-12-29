@@ -148,7 +148,7 @@ export function SidebarContent({
   }, [query, books]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div data-sidebar="" className="flex h-full min-h-0 flex-col">
       {/* Search */}
       <div className="relative p-3">
         <Search className="pointer-events-none absolute end-9 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />

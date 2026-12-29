@@ -1,3 +1,4 @@
+import { bookIndex } from "@/lib/metrics/book";
 import { Measurement } from "@/components/analytics/measurement";
 import type { Metadata } from "next";
 import { Noto_Sans_Arabic } from "next/font/google";
@@ -106,7 +107,7 @@ export default function RootLayout({
                     }}
                   />
                   <Navbar />
-                  <Measurement />
+                  <Measurement edition={bookIndex().edition} codes={process.env.METRIC_CAMPAIGNS ?? ""} />
                   <OnThisPageSheet books={getNavOutline()} />
                   <ScrollToHash />
                   <div className="flex flex-1 flex-col">{children}</div>

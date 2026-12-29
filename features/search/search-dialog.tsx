@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { emit } from "@/lib/metrics/client";
 import { isUnnumberedBookBoundary } from "@/lib/route";
 import { buildSearchRegex, extractSnippet } from "@/lib/arabic";
 import { useSearchIndex } from "./use-search";
@@ -159,6 +160,12 @@ export function SearchDialog({
     if (!ready || !query.trim()) return [];
     return search(query, 10);
   }, [ready, query, search]);
+
+  React.useEffect(() => {
+    if (!open || !ready || !query.trim()) return;
+    const timer = setTimeout(() => emit(results.length ? "search" : "noResults"), 800);
+    return () => clearTimeout(timer);
+  }, [open, query, ready, results.length]);
 
   const navigate = React.useCallback(
     (doc: SearchDoc) => {

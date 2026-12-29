@@ -25,20 +25,21 @@ function renderParagraph(text: string) {
 }
 
 export function ContentRenderer({
-  blocks,
+  blocks, unit, offset = 0,
 }: {
-  blocks: ContentBlock[];
+  blocks: ContentBlock[]; unit?: string; offset?: number;
 }) {
   return (
     <div className="space-y-5">
       {blocks.map((block, i) => {
+        const passage = (j: number) => unit ? [unit, i + offset, j].join(":") : undefined;
         if (block.type === "callout") {
           return (
             <figure
               key={i}
               className="my-7 rounded-s-lg border-s-[3px] border-accent-bright bg-accent-soft/50 ps-5 pe-4 py-3"
             >
-              <p className="font-amiri text-[1.15rem] leading-[2.1] text-ink">
+              <p data-passage={passage(0)} className="font-amiri text-[1.15rem] leading-[2.1] text-ink">
                 {renderParagraph(block.text)}
               </p>
             </figure>
@@ -57,7 +58,7 @@ export function ContentRenderer({
             >
               {(block.items ?? []).map((item, j) => (
                 <li
-                  key={j}
+                  data-passage={passage(j)} key={j}
                   className="text-[1.02rem] leading-[2]"
                 >
                   {renderParagraph(item)}
@@ -68,7 +69,7 @@ export function ContentRenderer({
         }
 
         return (
-          <p
+          <p data-passage={passage(0)}
             key={i}
             className="text-[1.05rem] leading-[2.05] text-ink"
           >
