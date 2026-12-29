@@ -135,7 +135,7 @@ export function AdminAnalytics() {
         <div>
           <h1 className="font-kufi text-2xl font-bold text-ink">تحليلات الموقع</h1>
           <p className="font-kufi text-sm text-ink-faint">
-            بيانات حقيقية من Google Analytics 4 وقاعدة بيانات التعليقات
+            تقارير GA4 التاريخية والمستمرة وتعليقات المنصة · تتأثر التغطية بالموافقة والحجب
             {data && (
               <>
                 {" · "}
@@ -297,9 +297,9 @@ function CommentsBlock({
 function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeKey }) {
   const { overview, visitors, daily } = data;
   const noDataEver =
-    visitors.allTime === 0 && overview.screenPageViews === 0 && !data.realtimeActiveUsers;
+    !data.partialFailures.includes("visitors") && visitors.allTime === 0 && overview.screenPageViews === 0 && !data.realtimeActiveUsers;
   const awaitingProcessing =
-    visitors.allTime === 0 && overview.screenPageViews === 0 && (data.realtimeActiveUsers ?? 0) > 0;
+    !data.partialFailures.includes("visitors") && visitors.allTime === 0 && overview.screenPageViews === 0 && (data.realtimeActiveUsers ?? 0) > 0;
   const periodLabel = rangeKey === "custom" ? "في الفترة المختارة" : rangeKey === "today" ? "اليوم" : `آخر ${PRESET_LABEL[rangeKey as AnalyticsPreset]}`;
 
   return (
@@ -309,7 +309,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
           <div className="space-y-1 font-kufi text-sm text-ink-soft">
             <p className="font-semibold text-ink">
-              الاتصال بـ GA4 يعمل، لكن الخاصية {data.propertyId} لم تسجّل أي زيارة على الإطلاق.
+              الاتصال بـ GA4 يعمل، لكن الخاصية {data.propertyId} لا تعرض زيارات نشطة في التقارير المتاحة.
             </p>
             <p className="text-xs leading-relaxed">
               إن كان الموقع قد نُشر حديثًا بمعرّف القياس الصحيح، فهذا طبيعي: يعالج Google Analytics البيانات
@@ -324,7 +324,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
         <div className="flex gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" />
           <p className="font-kufi text-sm leading-relaxed text-ink-soft">
-            التتبّع يعمل: هناك زوّار على الموقع الآن. لكن Google Analytics يعالج التقارير اليومية بتأخير
+            التتبّع يعمل: هناك زوّار نشطون خلال ٣٠ دقيقة. لكن Google Analytics يعالج التقارير اليومية بتأخير
             24 إلى 48 ساعة، لذلك تظهر بقية المؤشّرات صفرًا مؤقتًا وستمتلئ تلقائيًا.
           </p>
         </div>
@@ -332,7 +332,7 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
       {data.partialFailures.length > 0 && (
         <div className="space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 font-kufi text-xs text-amber-700 dark:text-amber-400">
           <p>
-            تعذّر تحميل بعض التقارير ({data.partialFailures.join("، ")}). القيم المعروضة الأخرى صحيحة.
+            تعذّر تحميل بعض التقارير ({data.partialFailures.join("، ")}). المؤشرات المتأثرة غير متاحة.
             اضغط «تحديث» لإعادة المحاولة.
           </p>
           {data.partialFailureDetails && data.partialFailureDetails.length > 0 && (
@@ -354,16 +354,16 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
         <h2 id="visitors-heading" className="font-kufi text-sm font-semibold text-ink">الزوّار</h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <StatCard
-            label="على الموقع الآن"
+            label="نشطون خلال ٣٠ دقيقة"
             value={data.realtimeActiveUsers == null ? "—" : fmt(data.realtimeActiveUsers)}
             icon={Radio}
             tone="emerald"
-            hint="آخر 30 دقيقة (مباشر)"
+            hint="قد تتأخر التحديثات ٥ دقائق"
           />
-          <StatCard label="زوّار اليوم" value={fmt(visitors.today)} icon={CalendarClock} tone="sky" />
-          <StatCard label="زوّار آخر ٧ أيام" value={fmt(visitors.last7Days)} icon={CalendarDays} tone="sky" />
-          <StatCard label="زوّار آخر ٣٠ يومًا" value={fmt(visitors.last30Days)} icon={CalendarRange} tone="sky" />
-          <StatCard label="إجمالي الزوّار" value={fmt(visitors.allTime)} icon={Globe2} tone="emerald" hint="منذ بدء التتبّع" />
+          <StatCard label="زوّار اليوم" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.today)} icon={CalendarClock} tone="sky" />
+          <StatCard label="زوّار آخر ٧ أيام" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.last7Days)} icon={CalendarDays} tone="sky" />
+          <StatCard label="زوّار آخر ٣٠ يومًا" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.last30Days)} icon={CalendarRange} tone="sky" />
+          <StatCard label="النشطون عبر التاريخ" value={data.partialFailures.includes("visitors") ? "غير متاح" : fmt(visitors.allTime)} icon={Globe2} tone="emerald" hint="منذ بدء التتبّع" />
         </div>
       </section>
 
@@ -372,29 +372,30 @@ function Ga4Block({ data, rangeKey }: { data: Ga4Data; rangeKey: AnalyticsRangeK
           مؤشّرات الفترة ({periodLabel})
         </h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+          <StatCard label="إجمالي المستخدمين في الفترة" value={fmt(overview.totalUsers)} icon={Users} />
           <StatCard label="الزوّار النشطون" value={fmt(overview.activeUsers)} icon={Users} tone="sky" />
           <StatCard label="زوّار جدد" value={fmt(overview.newUsers)} icon={UserPlus} tone="emerald" />
           <StatCard label="الجلسات" value={fmt(overview.sessions)} icon={Activity} />
           <StatCard label="مشاهدات الصفحات" value={fmt(overview.screenPageViews)} icon={Eye} tone="amber" />
-          <StatCard label="فتح الفصول" value={fmt(overview.chapterOpen)} icon={BookOpenCheck} tone="emerald" hint="حدث chapter_open" />
-          <StatCard label="تنزيلات PDF" value={fmt(overview.pdfDownload)} icon={FileDown} hint="حدث pdf_download" />
+          <StatCard label="فتح صفحات القراءة" value={data.partialFailures.includes("events") ? "غير متاح" : fmt(overview.chapterOpen)} icon={BookOpenCheck} tone="emerald" hint="حدث chapter_open" />
+          <StatCard label="نقرات تحميل PDF" value={data.partialFailures.includes("events") ? "غير متاح" : fmt(overview.pdfDownload)} icon={FileDown} hint="حدث pdf_download" />
         </div>
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <TrendChart title="الزوّار النشطون يوميًا" tone="sky" data={daily.map((p) => ({ date: p.date, value: p.activeUsers }))} />
-        <TrendChart title="مشاهدات الصفحات يوميًا" tone="amber" data={daily.map((p) => ({ date: p.date, value: p.screenPageViews }))} />
-        <TrendChart title="فتح الفصول يوميًا" tone="emerald" data={daily.map((p) => ({ date: p.date, value: p.chapterOpen }))} />
-        <TrendChart title="تنزيلات PDF يوميًا" data={daily.map((p) => ({ date: p.date, value: p.pdfDownload }))} />
+        {!data.partialFailures.includes("daily") && !data.partialFailures.includes("daily") && <TrendChart title="الزوّار النشطون يوميًا" tone="sky" data={daily.map((p) => ({ date: p.date, value: p.activeUsers }))} />}
+        {!data.partialFailures.includes("daily") && !data.partialFailures.includes("daily") && <TrendChart title="مشاهدات الصفحات يوميًا" tone="amber" data={daily.map((p) => ({ date: p.date, value: p.screenPageViews }))} />}
+        {!data.partialFailures.includes("dailyEvents") && !data.partialFailures.includes("daily") && <TrendChart title="فتح صفحات القراءة يوميًا" tone="emerald" data={daily.map((p) => ({ date: p.date, value: p.chapterOpen }))} />}
+        {!data.partialFailures.includes("dailyEvents") && !data.partialFailures.includes("daily") && <TrendChart title="نقرات تحميل PDF يوميًا" data={daily.map((p) => ({ date: p.date, value: p.pdfDownload }))} />}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.sources} emptyLabel="لا توجد بيانات مصادر بعد." tone="sky" showShare />
-        <BreakdownList title="الزوّار حسب الدولة" rows={data.countries} emptyLabel="لا توجد بيانات جغرافية بعد." showShare />
-        <BreakdownList title="أكثر الأبواب زيارةً" rows={data.topChapters} emptyLabel="لا توجد مشاهدات للأبواب بعد." tone="emerald" />
-        <BreakdownList title="أكثر المباحث زيارةً" rows={data.topSections} emptyLabel="لا توجد مشاهدات للمباحث بعد." tone="emerald" />
-        <BreakdownList title="أكثر الصفحات زيارةً" rows={data.topPages} emptyLabel="لا توجد مشاهدات صفحات بعد." tone="amber" />
-        <BreakdownList title="المصادر التفصيلية" rows={data.rawSources} emptyLabel="لا توجد بيانات مصادر بعد." tone="sky" />
+        <BreakdownList title="مصادر الزيارات (الجلسات)" rows={data.sources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" showShare />
+        <BreakdownList title="الزوّار حسب الدولة" rows={data.countries} emptyLabel={data.partialFailures.includes("countries") ? "غير متاح" : "لا توجد بيانات جغرافية بعد."} showShare />
+        <BreakdownList title="أكثر الأبواب زيارةً" rows={data.topChapters} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات للأبواب بعد."} tone="emerald" />
+        <BreakdownList title="صفحات القراءة الأكثر مشاهدة" rows={data.topSections} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات لصفحات القراءة بعد."} tone="emerald" />
+        <BreakdownList title="أكثر الصفحات زيارةً" rows={data.topPages} emptyLabel={data.partialFailures.includes("pages") ? "غير متاح" : "لا توجد مشاهدات صفحات بعد."} tone="amber" />
+        <BreakdownList title="المصادر التفصيلية" rows={data.rawSources} emptyLabel={data.partialFailures.includes("sources") ? "غير متاح" : "لا توجد بيانات مصادر بعد."} tone="sky" />
       </div>
     </div>
   );

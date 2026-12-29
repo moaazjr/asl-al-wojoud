@@ -1,5 +1,5 @@
 import "server-only";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { mapUser } from "@/lib/db";
@@ -7,6 +7,11 @@ import type { Role, User } from "@/interfaces/types";
 
 export const SESSION_COOKIE = "aa_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
+
+function sessionKey(token: string) {
+  if (/^[0-9a-f]{64}$/.test(token)) return "v2:" + createHash("sha256").update(token).digest("hex");
+  return /^[0-9a-f-]{36}$/.test(token) ? token : "";
+}
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString("hex");
@@ -29,7 +34,7 @@ export async function getCurrentUser(): Promise<User | null> {
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const session = await prisma.session.findUnique({
-    where: { token },
+    where: { token: sessionKey(token) },
     include: { user: true },
   });
   if (!session) return null;
@@ -41,10 +46,10 @@ export async function getCurrentUser(): Promise<User | null> {
 }
 
 export async function createSession(userId: string): Promise<string> {
-  const token = crypto.randomUUID();
+  const token = randomBytes(32).toString("hex");
   await prisma.session.create({
     data: {
-      token,
+      token: sessionKey(token),
       userId,
       expiresAt: new Date(Date.now() + SESSION_TTL_MS),
     },
@@ -64,7 +69,7 @@ export async function destroySession(): Promise<void> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (token) {
-    await prisma.session.delete({ where: { token } }).catch(() => {});
+    await prisma.session.delete({ where: { token: sessionKey(token) } }).catch(() => {});
   }
   store.delete(SESSION_COOKIE);
 }

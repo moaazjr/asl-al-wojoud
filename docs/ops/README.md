@@ -9,6 +9,8 @@
 | [environments-and-access.md](environments-and-access.md) | البيئات والمتغيرات والصلاحيات والتنسيق مع Codex |
 | [deploy-rollback.md](deploy-rollback.md) | قائمة ما قبل النشر والتراجع والأعطال |
 | [security-review.md](security-review.md) | نتائج مراجعة الحماية مرتبة حسب الأولوية |
+| [report-2026-12-25-followup.md](report-2026-12-25-followup.md) | استكمال 25 ديسمبر: سبب اختفاء جدولَي PR #7، وGA التجريبي، وحسابات الاختبار، وTraefik، والنسخ الدائمة |
+| [codex-handoff-2026-12-25.md](codex-handoff-2026-12-25.md) | رسالة التسليم لـ Codex |
 | [evidence/](evidence/) | أدلة خام: بنية جدولَي الإنتاج وبصمات الترحيلات، دون بيانات |
 
 **الفروع:**

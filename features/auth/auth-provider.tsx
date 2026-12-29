@@ -1,5 +1,6 @@
 "use client";
 
+import { measurable, setVerified } from "@/lib/session-measurement";
 import * as React from "react";
 import type { LoginInput, RegisterInput } from "@/interfaces/AuthRepository";
 import type { User } from "@/interfaces/types";
@@ -34,36 +35,78 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
   const [authDialogOpen, setAuthDialogOpen] = React.useState(false);
 
+  const generation = React.useRef(0);
+  const changing = React.useRef(false);
+  const refresh = React.useCallback(async () => {
+    const current = ++generation.current;
+    setVerified(false);
+    if (changing.current || !navigator.onLine) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const account = await getAuthService().getCurrentUser();
+      if (current !== generation.current) return;
+      setUser(account ?? null);
+      setVerified(measurable(account) && navigator.onLine);
+    } catch {
+      if (current === generation.current) setUser(null);
+    } finally {
+      if (current === generation.current) setLoading(false);
+    }
+  }, []);
+
   React.useEffect(() => {
-    let cancelled = false;
-    getAuthService()
-      .getCurrentUser()
-      .then((u) => {
-        if (!cancelled) setUser(u);
-      })
-      .catch(() => void 0)
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
+    const pause = () => {
+      generation.current++;
+      setVerified(false);
     };
-  }, []);
+    const storage = (event: StorageEvent) => {
+      if (event.key !== "asl.auth.change") return;
+      if (event.newValue?.startsWith("start")) pause();
+      else void refresh();
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) void refresh();
+    };
+    const events = { online: refresh, offline: pause, focus: refresh, pagehide: pause };
+    for (const [key, handler] of Object.entries(events)) window.addEventListener(key, handler);
+    window.addEventListener("storage", storage);
+    window.addEventListener("pageshow", restore);
+    const initial = window.setTimeout(refresh, 0);
+    return () => {
+      pause();
+      for (const [key, handler] of Object.entries(events)) window.removeEventListener(key, handler);
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("pageshow", restore);
+      window.clearTimeout(initial);
+    };
+  }, [refresh]);
 
-  const login = React.useCallback(async (input: LoginInput) => {
-    const { user: u } = await getAuthService().login(input);
-    setUser(u);
-  }, []);
+  const change = React.useCallback(async (action: () => Promise<unknown>) => {
+    if (changing.current) throw new Error("جار التحقق من الحساب");
+    changing.current = true;
+    generation.current++;
+    setVerified(false);
+    function notify(stage: string) {
+      try { localStorage.setItem("asl.auth.change", stage + Date.now()); } catch {}
+    }
+    notify("start");
+    try {
+      await action();
+    } finally {
+      changing.current = false;
+      notify("end");
+      await refresh();
+    }
+  }, [refresh]);
 
-  const register = React.useCallback(async (input: RegisterInput) => {
-    const { user: u } = await getAuthService().register(input);
-    setUser(u);
-  }, []);
-
-  const logout = React.useCallback(async () => {
-    await getAuthService().logout();
-    setUser(null);
-  }, []);
+  const login = React.useCallback((input: LoginInput) =>
+    change(() => getAuthService().login(input)), [change]);
+  const register = React.useCallback((input: RegisterInput) =>
+    change(() => getAuthService().register(input)), [change]);
+  const logout = React.useCallback(() =>
+    change(() => getAuthService().logout()), [change]);
 
   const requireAuth = React.useCallback(() => {
     if (user) return true;

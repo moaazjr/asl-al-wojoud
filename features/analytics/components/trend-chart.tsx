@@ -170,6 +170,7 @@ export function BreakdownList({
   return (
     <div className="rounded-2xl border border-line bg-card p-4 shadow-soft">
       <h3 className="font-kufi text-sm font-semibold text-ink">{title}</h3>
+      {showShare && <p className="text-xs text-ink-soft">النسب من مجموع الصفوف المعروضة فقط</p>}
       {rows.length === 0 ? (
         <p className="mt-6 pb-2 text-center font-kufi text-xs text-ink-faint">{emptyLabel}</p>
       ) : (

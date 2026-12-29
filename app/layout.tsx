@@ -1,3 +1,4 @@
+import { Measurement } from "@/components/analytics/measurement";
 import type { Metadata } from "next";
 import { Noto_Sans_Arabic } from "next/font/google";
 import { ThemeProvider } from "@/components/providers";
@@ -10,9 +11,6 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { BackToTop } from "@/components/layout/back-to-top";
 import { ScrollToHash } from "@/components/layout/scroll-to-hash";
-import { GoogleAdsTag } from "@/components/analytics/google-ads-tag";
-import { ChapterTracker } from "@/components/analytics/chapter-tracker";
-import { PageViewTracker } from "@/components/analytics/page-view-tracker";
 import { siteConfig } from "@/data/site";
 import { ogImages, twitterShare } from "@/lib/share-image";
 import { OnThisPageSheet } from "@/components/content/on-this-page-sheet";
@@ -94,7 +92,6 @@ export default function RootLayout({
       className={`${notoSansArabic.variable}`}
     >
       <head>
-        <GoogleAdsTag />
       </head>
       <body className="min-h-screen flex flex-col antialiased">
         <ThemeProvider>
@@ -109,10 +106,9 @@ export default function RootLayout({
                     }}
                   />
                   <Navbar />
+                  <Measurement />
                   <OnThisPageSheet books={getNavOutline()} />
                   <ScrollToHash />
-                  <ChapterTracker />
-                  <PageViewTracker />
                   <div className="flex flex-1 flex-col">{children}</div>
                   <Footer />
                   <BackToTop />
